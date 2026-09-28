@@ -1,0 +1,1004 @@
+"""
+Admin API
+Multi AI Response Comparator
+
+Features:
+- Admin-only authorization
+- Dashboard overview
+- User listing
+- User search
+- Pagination
+- User details
+- Change user role
+- Enable / disable users
+- Delete users
+- MongoDB statistics
+
+Routes:
+GET    /admin/overview
+GET    /admin/users
+GET    /admin/users/{user_id}
+PATCH  /admin/users/{user_id}/role
+PATCH  /admin/users/{user_id}/status
+DELETE /admin/users/{user_id}
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+from bson import ObjectId
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    status,
+)
+from pydantic import BaseModel
+from pymongo.errors import PyMongoError
+
+from auth import (
+    get_current_user,
+    users_collection,
+)
+
+
+# ============================================================
+# ROUTER
+# ============================================================
+
+router = APIRouter(
+    prefix="/admin",
+    tags=["Admin"],
+)
+
+
+# ============================================================
+# DATABASE
+# ============================================================
+
+database = users_collection.database
+
+
+# These collections are optional.
+# If they do not exist yet, MongoDB simply reports 0 documents.
+
+comparisons_collection = database["comparisons"]
+image_history_collection = database["image_history"]
+
+
+# ============================================================
+# REQUEST MODELS
+# ============================================================
+
+class UpdateUserRoleRequest(BaseModel):
+    role: Literal["user", "admin"]
+
+
+class UpdateUserStatusRequest(BaseModel):
+    is_active: bool
+
+
+# ============================================================
+# HELPERS
+# ============================================================
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def object_id_from_string(value: str) -> ObjectId:
+    """
+    Safely convert a string MongoDB ID into ObjectId.
+    """
+
+    try:
+        return ObjectId(value)
+
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid user ID.",
+        )
+
+
+def serialize_datetime(value):
+    """
+    Convert MongoDB datetime values into JSON-safe ISO strings.
+    """
+
+    if value is None:
+        return None
+
+    if isinstance(value, datetime):
+
+        if value.tzinfo is None:
+            value = value.replace(
+                tzinfo=timezone.utc,
+            )
+
+        return value.isoformat()
+
+    return str(value)
+
+
+def serialize_admin_user(user: dict) -> dict:
+    """
+    Return safe user information.
+
+    Never expose:
+    - password hashes
+    - reset tokens
+    - verification tokens
+    - OAuth secrets
+    """
+
+    return {
+        "id": str(user["_id"]),
+        "name": user.get(
+            "name",
+            "",
+        ),
+        "email": user.get(
+            "email",
+            "",
+        ),
+        "role": user.get(
+            "role",
+            "user",
+        ),
+        "is_active": user.get(
+            "is_active",
+            True,
+        ),
+        "email_verified": user.get(
+            "email_verified",
+            False,
+        ),
+        "auth_provider": user.get(
+            "auth_provider",
+            "local",
+        ),
+        "avatar_url": user.get(
+            "avatar_url",
+        ),
+        "created_at": serialize_datetime(
+            user.get("created_at"),
+        ),
+        "updated_at": serialize_datetime(
+            user.get("updated_at"),
+        ),
+        "email_verified_at": serialize_datetime(
+            user.get("email_verified_at"),
+        ),
+        "last_login_at": serialize_datetime(
+            user.get("last_login_at"),
+        ),
+    }
+
+
+# ============================================================
+# ADMIN AUTHORIZATION
+# ============================================================
+
+async def require_admin(
+    current_user=Depends(
+        get_current_user
+    ),
+):
+    """
+    Allow only authenticated users whose MongoDB role is 'admin'.
+
+    We deliberately check the current MongoDB user document rather
+    than trusting only the role stored in the JWT.
+    """
+
+    if current_user.get(
+        "role",
+        "user",
+    ) != "admin":
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator access required.",
+        )
+
+    if not current_user.get(
+        "is_active",
+        True,
+    ):
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator account is disabled.",
+        )
+
+    return current_user
+
+
+# ============================================================
+# HEALTH
+# ============================================================
+
+@router.get(
+    "/health",
+    summary="Admin API Health",
+)
+async def admin_health(
+    admin=Depends(require_admin),
+):
+    return {
+        "status": "ok",
+        "message": "Admin API is running.",
+    }
+
+
+# ============================================================
+# OVERVIEW
+# ============================================================
+
+@router.get(
+    "/overview",
+    summary="Admin Dashboard Overview",
+)
+async def admin_overview(
+    admin=Depends(require_admin),
+):
+    """
+    Return real MongoDB statistics for the Admin Dashboard.
+    """
+
+    try:
+
+        # ----------------------------------------------------
+        # USER STATISTICS
+        # ----------------------------------------------------
+
+        total_users = (
+            users_collection.count_documents({})
+        )
+
+        active_users = (
+            users_collection.count_documents(
+                {
+                    "is_active": {
+                        "$ne": False
+                    }
+                }
+            )
+        )
+
+        disabled_users = (
+            users_collection.count_documents(
+                {
+                    "is_active": False
+                }
+            )
+        )
+
+        admin_users = (
+            users_collection.count_documents(
+                {
+                    "role": "admin"
+                }
+            )
+        )
+
+        regular_users = (
+            users_collection.count_documents(
+                {
+                    "$or": [
+                        {
+                            "role": "user"
+                        },
+                        {
+                            "role": {
+                                "$exists": False
+                            }
+                        },
+                    ]
+                }
+            )
+        )
+
+        verified_users = (
+            users_collection.count_documents(
+                {
+                    "email_verified": True
+                }
+            )
+        )
+
+        unverified_users = (
+            users_collection.count_documents(
+                {
+                    "email_verified": {
+                        "$ne": True
+                    }
+                }
+            )
+        )
+
+        # ----------------------------------------------------
+        # AUTH PROVIDERS
+        # ----------------------------------------------------
+
+        local_users = (
+            users_collection.count_documents(
+                {
+                    "$or": [
+                        {
+                            "auth_provider": "local"
+                        },
+                        {
+                            "auth_provider": {
+                                "$exists": False
+                            }
+                        },
+                    ]
+                }
+            )
+        )
+
+        google_users = (
+            users_collection.count_documents(
+                {
+                    "auth_provider": "google"
+                }
+            )
+        )
+
+        github_users = (
+            users_collection.count_documents(
+                {
+                    "auth_provider": "github"
+                }
+            )
+        )
+
+        # ----------------------------------------------------
+        # RECENT USERS
+        # ----------------------------------------------------
+
+        seven_days_ago = (
+            utc_now()
+            - timedelta(days=7)
+        )
+
+        new_users_last_7_days = (
+            users_collection.count_documents(
+                {
+                    "created_at": {
+                        "$gte": seven_days_ago
+                    }
+                }
+            )
+        )
+
+        thirty_days_ago = (
+            utc_now()
+            - timedelta(days=30)
+        )
+
+        new_users_last_30_days = (
+            users_collection.count_documents(
+                {
+                    "created_at": {
+                        "$gte": thirty_days_ago
+                    }
+                }
+            )
+        )
+
+        # ----------------------------------------------------
+        # OPTIONAL PROJECT COLLECTIONS
+        # ----------------------------------------------------
+
+        total_comparisons = (
+            comparisons_collection.count_documents({})
+        )
+
+        total_generated_images = (
+            image_history_collection.count_documents({})
+        )
+
+        # ----------------------------------------------------
+        # RECENT REGISTRATIONS
+        # ----------------------------------------------------
+
+        recent_cursor = (
+            users_collection
+            .find({})
+            .sort(
+                "created_at",
+                -1,
+            )
+            .limit(5)
+        )
+
+        recent_users = [
+            serialize_admin_user(user)
+            for user in recent_cursor
+        ]
+
+        # ----------------------------------------------------
+        # RESPONSE
+        # ----------------------------------------------------
+
+        return {
+            "status": "success",
+
+            "users": {
+                "total": total_users,
+                "active": active_users,
+                "disabled": disabled_users,
+                "admins": admin_users,
+                "regular_users": regular_users,
+                "verified": verified_users,
+                "unverified": unverified_users,
+                "new_last_7_days": new_users_last_7_days,
+                "new_last_30_days": new_users_last_30_days,
+            },
+
+            "authentication": {
+                "local": local_users,
+                "google": google_users,
+                "github": github_users,
+            },
+
+            "activity": {
+                "total_comparisons": total_comparisons,
+                "total_generated_images": total_generated_images,
+            },
+
+            "recent_users": recent_users,
+
+            "generated_at": (
+                utc_now().isoformat()
+            ),
+        }
+
+    except PyMongoError as error:
+
+        print(
+            "Admin overview database error:",
+            error,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Unable to load admin dashboard statistics."
+            ),
+        )
+
+
+# ============================================================
+# LIST USERS
+# ============================================================
+
+@router.get(
+    "/users",
+    summary="List Users",
+)
+async def list_users(
+    search: str | None = Query(
+        default=None,
+        max_length=100,
+    ),
+    role: Literal[
+        "user",
+        "admin",
+    ] | None = Query(
+        default=None,
+    ),
+    is_active: bool | None = Query(
+        default=None,
+    ),
+    email_verified: bool | None = Query(
+        default=None,
+    ),
+    page: int = Query(
+        default=1,
+        ge=1,
+    ),
+    limit: int = Query(
+        default=20,
+        ge=1,
+        le=100,
+    ),
+    admin=Depends(require_admin),
+):
+    """
+    List users with:
+    - search
+    - role filter
+    - account status filter
+    - verification filter
+    - pagination
+    """
+
+    try:
+
+        query = {}
+
+        # ----------------------------------------------------
+        # SEARCH
+        # ----------------------------------------------------
+
+        if search:
+
+            clean_search = (
+                search.strip()
+            )
+
+            if clean_search:
+
+                query["$or"] = [
+                    {
+                        "name": {
+                            "$regex": clean_search,
+                            "$options": "i",
+                        }
+                    },
+                    {
+                        "email": {
+                            "$regex": clean_search,
+                            "$options": "i",
+                        }
+                    },
+                ]
+
+        # ----------------------------------------------------
+        # ROLE
+        # ----------------------------------------------------
+
+        if role is not None:
+            query["role"] = role
+
+        # ----------------------------------------------------
+        # ACTIVE STATUS
+        # ----------------------------------------------------
+
+        if is_active is not None:
+            query["is_active"] = is_active
+
+        # ----------------------------------------------------
+        # EMAIL VERIFICATION
+        # ----------------------------------------------------
+
+        if email_verified is not None:
+            query["email_verified"] = (
+                email_verified
+            )
+
+        # ----------------------------------------------------
+        # PAGINATION
+        # ----------------------------------------------------
+
+        total = (
+            users_collection
+            .count_documents(query)
+        )
+
+        skip = (
+            (page - 1)
+            * limit
+        )
+
+        cursor = (
+            users_collection
+            .find(query)
+            .sort(
+                "created_at",
+                -1,
+            )
+            .skip(skip)
+            .limit(limit)
+        )
+
+        users = [
+            serialize_admin_user(user)
+            for user in cursor
+        ]
+
+        total_pages = (
+            (total + limit - 1)
+            // limit
+        )
+
+        return {
+            "status": "success",
+            "users": users,
+            "pagination": {
+                "page": page,
+                "limit": limit,
+                "total": total,
+                "total_pages": total_pages,
+                "has_previous": page > 1,
+                "has_next": page < total_pages,
+            },
+        }
+
+    except PyMongoError as error:
+
+        print(
+            "Admin users database error:",
+            error,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load users.",
+        )
+
+
+# ============================================================
+# GET ONE USER
+# ============================================================
+
+@router.get(
+    "/users/{user_id}",
+    summary="Get User Details",
+)
+async def get_user_details(
+    user_id: str,
+    admin=Depends(require_admin),
+):
+
+    object_id = object_id_from_string(
+        user_id
+    )
+
+    try:
+
+        user = (
+            users_collection.find_one(
+                {
+                    "_id": object_id
+                }
+            )
+        )
+
+        if not user:
+
+            raise HTTPException(
+                status_code=404,
+                detail="User not found.",
+            )
+
+        return {
+            "status": "success",
+            "user": (
+                serialize_admin_user(
+                    user
+                )
+            ),
+        }
+
+    except HTTPException:
+        raise
+
+    except PyMongoError as error:
+
+        print(
+            "Admin get user error:",
+            error,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load user.",
+        )
+
+
+# ============================================================
+# UPDATE ROLE
+# ============================================================
+
+@router.patch(
+    "/users/{user_id}/role",
+    summary="Update User Role",
+)
+async def update_user_role(
+    user_id: str,
+    request: UpdateUserRoleRequest,
+    admin=Depends(require_admin),
+):
+
+    object_id = object_id_from_string(
+        user_id
+    )
+
+    # --------------------------------------------------------
+    # PREVENT ADMIN FROM REMOVING OWN ADMIN ROLE
+    # --------------------------------------------------------
+
+    if (
+        object_id == admin["_id"]
+        and request.role != "admin"
+    ):
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "You cannot remove your own administrator role."
+            ),
+        )
+
+    try:
+
+        user = (
+            users_collection.find_one(
+                {
+                    "_id": object_id
+                }
+            )
+        )
+
+        if not user:
+
+            raise HTTPException(
+                status_code=404,
+                detail="User not found.",
+            )
+
+        users_collection.update_one(
+            {
+                "_id": object_id
+            },
+            {
+                "$set": {
+                    "role": request.role,
+                    "updated_at": utc_now(),
+                }
+            },
+        )
+
+        updated_user = (
+            users_collection.find_one(
+                {
+                    "_id": object_id
+                }
+            )
+        )
+
+        return {
+            "status": "success",
+            "message": (
+                f"User role changed to "
+                f"{request.role}."
+            ),
+            "user": (
+                serialize_admin_user(
+                    updated_user
+                )
+            ),
+        }
+
+    except HTTPException:
+        raise
+
+    except PyMongoError as error:
+
+        print(
+            "Admin role update error:",
+            error,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Unable to update user role."
+            ),
+        )
+
+
+# ============================================================
+# ENABLE / DISABLE USER
+# ============================================================
+
+@router.patch(
+    "/users/{user_id}/status",
+    summary="Enable or Disable User",
+)
+async def update_user_status(
+    user_id: str,
+    request: UpdateUserStatusRequest,
+    admin=Depends(require_admin),
+):
+
+    object_id = object_id_from_string(
+        user_id
+    )
+
+    # --------------------------------------------------------
+    # PREVENT SELF-DISABLE
+    # --------------------------------------------------------
+
+    if (
+        object_id == admin["_id"]
+        and request.is_active is False
+    ):
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "You cannot disable your own administrator account."
+            ),
+        )
+
+    try:
+
+        user = (
+            users_collection.find_one(
+                {
+                    "_id": object_id
+                }
+            )
+        )
+
+        if not user:
+
+            raise HTTPException(
+                status_code=404,
+                detail="User not found.",
+            )
+
+        users_collection.update_one(
+            {
+                "_id": object_id
+            },
+            {
+                "$set": {
+                    "is_active":
+                        request.is_active,
+
+                    "updated_at":
+                        utc_now(),
+                }
+            },
+        )
+
+        updated_user = (
+            users_collection.find_one(
+                {
+                    "_id": object_id
+                }
+            )
+        )
+
+        account_status = (
+            "enabled"
+            if request.is_active
+            else "disabled"
+        )
+
+        return {
+            "status": "success",
+            "message": (
+                f"User account {account_status}."
+            ),
+            "user": (
+                serialize_admin_user(
+                    updated_user
+                )
+            ),
+        }
+
+    except HTTPException:
+        raise
+
+    except PyMongoError as error:
+
+        print(
+            "Admin status update error:",
+            error,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Unable to update user status."
+            ),
+        )
+
+
+# ============================================================
+# DELETE USER
+# ============================================================
+
+@router.delete(
+    "/users/{user_id}",
+    summary="Delete User",
+)
+async def delete_user(
+    user_id: str,
+    admin=Depends(require_admin),
+):
+
+    object_id = object_id_from_string(
+        user_id
+    )
+
+    # --------------------------------------------------------
+    # PREVENT SELF DELETE
+    # --------------------------------------------------------
+
+    if object_id == admin["_id"]:
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "You cannot delete your own administrator account."
+            ),
+        )
+
+    try:
+
+        user = (
+            users_collection.find_one(
+                {
+                    "_id": object_id
+                }
+            )
+        )
+
+        if not user:
+
+            raise HTTPException(
+                status_code=404,
+                detail="User not found.",
+            )
+
+        result = (
+            users_collection.delete_one(
+                {
+                    "_id": object_id
+                }
+            )
+        )
+
+        if result.deleted_count != 1:
+
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    "User could not be deleted."
+                ),
+            )
+
+        return {
+            "status": "success",
+            "message": (
+                "User deleted successfully."
+            ),
+            "deleted_user": {
+                "id": user_id,
+                "name": user.get(
+                    "name",
+                    "",
+                ),
+                "email": user.get(
+                    "email",
+                    "",
+                ),
+            },
+        }
+
+    except HTTPException:
+        raise
+
+    except PyMongoError as error:
+
+        print(
+            "Admin delete user error:",
+            error,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to delete user.",
+        )

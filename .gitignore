@@ -1,0 +1,29 @@
+# Secret environment files
+.env
+.env.*
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+
+# Logs
+*.log
+
+# Editor and system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated content and user uploads
+/backend/generated_images/
+/backend/uploads/
+/backend/test_image.png
