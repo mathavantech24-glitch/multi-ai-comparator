@@ -5,7 +5,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://multi-ai-comparator-api.onrender.com";
 
 function ResetPassword() {
   const navigate = useNavigate();

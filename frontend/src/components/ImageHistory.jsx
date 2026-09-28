@@ -24,7 +24,7 @@ function getStoredToken() {
 function ImageHistory({
   isOpen = false,
   onClose,
-  apiBaseUrl = "http://127.0.0.1:8000",
+  apiBaseUrl = "https://multi-ai-comparator-api.onrender.com",
   accessToken = "",
   initialImageId = "",
 }) {

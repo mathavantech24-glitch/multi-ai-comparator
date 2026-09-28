@@ -7,7 +7,7 @@ import {
 
 const AuthContext = createContext(null);
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://multi-ai-comparator-api.onrender.com";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
