@@ -1,23 +1,13 @@
 import {
-
   useEffect,
-
   useMemo,
-
   useRef,
-
   useState,
-
 } from "react";
-
-
-
 import { useNavigate } from "react-router-dom";
-
-
-
 import "../App.css";
-
+import "../Workspace.css";
+import { Sparkles, Plus, Search, PanelLeft, X, ArrowUp, ArrowUpRight, BookOpen, Code2, Layers, PenLine, ImagePlus, BarChart3, Globe } from "lucide-react";
 import MarkdownRenderer from "../components/MarkdownRenderer";
 import CitationText from "../components/CitationText";
 import ResponseActions from "../components/ResponseActions";
@@ -25,774 +15,338 @@ import VoiceInput from "../components/VoiceInput";
 import ImageCreator from "../components/ImageCreator";
 import ImageHistory from "../components/ImageHistory";
 import WebSearchToggle from "../components/WebSearchToggle";
-
-
-
-
-
 // =========================================================
-
 // API
-
 // =========================================================
-
-
-
-const API_URL =
-
-  "https://multi-ai-comparator-api.onrender.com";
-
-
-
-
-
+const API_URL = (import.meta.env.VITE_API_URL || "https://multi-ai-comparator-api.onrender.com").replace(/\/$/, "");
 // =========================================================
-
 // MODELS
-
 // =========================================================
-
-
-
 const MODEL_OPTIONS = [
-
   {
-
     id: "compare",
-
     name: "Compare All",
-
     icon: "✦",
-
   },
-
   {
-
     id: "auto",
-
     name: "Auto Select",
-
     icon: "⚡",
-
   },
-
   {
-
     id: "gemini",
-
     name: "Gemini",
-
     icon: "G",
-
   },
-
   {
-
     id: "deepseek",
-
     name: "DeepSeek",
-
     icon: "D",
-
   },
-
   {
-
     id: "openrouter",
-
     name: "OpenRouter",
-
     icon: "O",
-
   },
-
   {
-
     id: "qwen",
-
     name: "Qwen",
-
     icon: "Q",
-
   },
-
 ];
-
-
-
-
-
 // =========================================================
-
 // WORKSPACE
-
 // =========================================================
-
-
-
 function Workspace() {
-
   const navigate = useNavigate();
-
-
-
-
-
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
+  useEffect(() => {
+    const onEscape = (event) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+        setShowTools(false);
+        setShowModels(false);
+        setShowProfile(false);
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, []);
   // =======================================================
-
   // CHAT STATES
-
   // =======================================================
-
-
-
   const [prompt, setPrompt] =
-
     useState("");
-
-
-
   const [
-
     selectedModel,
-
     setSelectedModel,
-
   ] = useState("compare");
-
-
-
   const [messages, setMessages] =
-
     useState([]);
-
-
-
   const [history, setHistory] =
-
     useState([]);
-
-
-
   const [loading, setLoading] =
-
     useState(false);
-
-
-
   const [
-
     historyLoading,
-
     setHistoryLoading,
-
   ] = useState(false);
-
-
-
   const [error, setError] =
-
     useState("");
-
-
-
-
-
   // =======================================================
-
   // MENU STATES
-
-  
-
   const [
     showImageCreator,
     setShowImageCreator,
   ] = useState(false);
-
   const [
     showImageHistory,
     setShowImageHistory,
   ] = useState(false);
-
   const [
     imageRecents,
     setImageRecents,
   ] = useState([]);
-
   const [
     imageRecentsLoading,
     setImageRecentsLoading,
   ] = useState(false);
-
   const [
     selectedHistoryImageId,
     setSelectedHistoryImageId,
   ] = useState("");
-
   const [
     webSearchEnabled,
     setWebSearchEnabled,
   ] = useState(false);
-
-
 // =======================================================
-
-
-
   const [
-
     showModels,
-
     setShowModels,
-
   ] = useState(false);
-
-
-
   const [
-
     showTools,
-
     setShowTools,
-
   ] = useState(false);
-
-
-
   const [
-
     showProfile,
-
     setShowProfile,
-
   ] = useState(false);
-
-
-
   const [
-
     showOtherResponses,
-
     setShowOtherResponses,
-
   ] = useState({});
-
-
-
-
-
   // =======================================================
-
   // ATTACHMENT STATES
-
   // =======================================================
-
-
-
   const [
-
     attachment,
-
     setAttachment,
-
   ] = useState(null);
-
-
-
   const [
-
     uploading,
-
     setUploading,
-
   ] = useState(false);
-
-
-
   const [
-
     uploadProgress,
-
     setUploadProgress,
-
   ] = useState("");
-
-
-
   const [
-
     uploadError,
-
     setUploadError,
-
   ] = useState("");
-
-
-
-
-
   // =======================================================
-
   // USER
-
   // =======================================================
-
-
-
   const [user, setUser] =
-
     useState(() => {
-
       try {
-
         const savedUser =
-
           localStorage.getItem(
-
             "user"
-
           );
-
-
-
         return savedUser
-
           ? JSON.parse(savedUser)
-
           : null;
-
       } catch {
-
         return null;
-
       }
-
     });
-
-
-
-
-
   // =======================================================
-
   // REFERENCES
-
   // =======================================================
-
-
-
   const textareaRef =
-
     useRef(null);
-
-
-
   const messagesEndRef =
-
     useRef(null);
-
-
-
   const fileInputRef =
-
     useRef(null);
-
-
-
   const imageInputRef =
-
     useRef(null);
-
-
-
-
-
   // =======================================================
-
   // CURRENT MODEL
-
   // =======================================================
-
-
-
   const selectedModelInfo =
-
     useMemo(() => {
-
       return (
-
         MODEL_OPTIONS.find(
-
           (model) =>
-
             model.id ===
-
             selectedModel
-
         ) || MODEL_OPTIONS[0]
-
       );
-
     }, [selectedModel]);
-
-
-
-
-
   // =======================================================
-
   // TOKEN
-
   // =======================================================
-
-
-
   const getToken = () => {
-
     return localStorage.getItem(
-
       "access_token"
-
     );
-
   };
-
-
-
-
-
   // =======================================================
-
   // AUTH FETCH
-
   // Supports JSON + FormData
-
   // =======================================================
-
-
-
   const authFetch = async (
-
     url,
-
     options = {}
-
   ) => {
-
     const token = getToken();
-
-
-
     if (!token) {
-
       navigate(
-
         "/login",
-
         {
-
           replace: true,
-
         }
-
       );
-
-
-
       throw new Error(
-
         "Please sign in again."
-
       );
-
     }
-
-
-
     const isFormData =
-
       options.body instanceof
-
       FormData;
-
-
-
     const headers = {
-
       Authorization:
-
         `Bearer ${token}`,
-
-
-
       ...(options.headers || {}),
-
     };
-
-
-
     if (!isFormData) {
-
       headers["Content-Type"] =
-
         "application/json";
-
     }
-
-
-
     const response =
-
       await fetch(
-
         url,
-
         {
-
           ...options,
-
           headers,
-
         }
-
       );
-
-
-
     let data = null;
-
-
-
     try {
-
       data =
-
         await response.json();
-
     } catch {
-
       data = null;
-
     }
-
-
-
     if (
-
       response.status === 401
-
     ) {
-
       localStorage.removeItem(
-
         "access_token"
-
       );
-
-
-
       localStorage.removeItem(
-
         "user"
-
       );
-
-
-
       navigate(
-
         "/login",
-
         {
-
           replace: true,
-
         }
-
       );
-
-
-
       throw new Error(
-
         data?.detail ||
-
           "Your session has expired."
-
       );
-
     }
-
-
-
     if (!response.ok) {
-
       throw new Error(
-
         data?.detail ||
-
           data?.message ||
-
           `Request failed (${response.status})`
-
       );
-
     }
-
-
-
     return data;
-
   };
-
-
-
-
-
   // =======================================================
-
   // LOAD USER
-
   // =======================================================
-
-
-
   const loadCurrentUser =
-
     async () => {
-
       try {
-
         const data =
-
           await authFetch(
-
             `${API_URL}/auth/me`
-
           );
-
-
-
         setUser(data);
-
-
-
         localStorage.setItem(
-
           "user",
-
           JSON.stringify(data)
-
         );
-
       } catch (err) {
-
         console.error(
-
           "User loading error:",
-
           err
-
         );
-
       }
-
     };
-
-
-
-
-
   // =======================================================
-
   // LOAD HISTORY
-
   // =======================================================
-
-
-
   const loadHistory =
-
     async () => {
-
       if (!getToken()) {
-
         return;
-
       }
-
-
-
       setHistoryLoading(true);
-
-
-
       try {
-
         const data =
-
           await authFetch(
-
             `${API_URL}/history`
-
           );
-
-
-
         setHistory(
-
           Array.isArray(
-
             data?.history
-
           )
-
             ? data.history
-
             : []
-
         );
-
       } catch (err) {
-
         console.error(
-
           "History loading error:",
-
           err
-
         );
-
       } finally {
-
         setHistoryLoading(false);
-
       }
-
     };
-
-
-
-
-
   // =======================================================
   // LOAD IMAGE RECENTS
   // =======================================================
-
   const loadImageRecents =
     async () => {
       if (!getToken()) {
         return;
       }
-
       setImageRecentsLoading(true);
-
       try {
         const data =
           await authFetch(
             `${API_URL}/image-history?limit=4&skip=0`
           );
-
         setImageRecents(
           Array.isArray(data?.images)
             ? data.images
@@ -807,1833 +361,757 @@ function Workspace() {
         setImageRecentsLoading(false);
       }
     };
-
-
   // =======================================================
-
   // INITIAL LOAD
-
   // =======================================================
-
-
-
   useEffect(() => {
-
     loadCurrentUser();
-
     loadHistory();
     loadImageRecents();
-
   }, []);
-
-
-
-
-
   // =======================================================
-
   // AUTO SCROLL
-
   // =======================================================
-
-
-
   useEffect(() => {
-
     messagesEndRef.current
-
       ?.scrollIntoView({
-
         behavior: "smooth",
-
       });
-
   }, [messages, loading]);
-
-
-
-
-
   // =======================================================
-
   // TEXTAREA HEIGHT
-
   // =======================================================
-
-
-
   useEffect(() => {
-
     const textarea =
-
       textareaRef.current;
-
-
-
     if (!textarea) {
-
       return;
-
     }
-
-
-
     textarea.style.height =
-
       "auto";
-
-
-
     textarea.style.height =
-
       `${Math.min(
-
         textarea.scrollHeight,
-
         180
-
       )}px`;
-
   }, [prompt]);
-
-
-
-
-
   // =======================================================
-
   // CLEAN PREVIEW ON UNMOUNT
-
   // =======================================================
-
-
-
   useEffect(() => {
-
     return () => {
-
       if (
-
         attachment?.preview
-
       ) {
-
         URL.revokeObjectURL(
-
           attachment.preview
-
         );
-
       }
-
     };
-
   }, [attachment]);
-
-
-
-
-
   // =======================================================
-
   // NEW CHAT
-
   // =======================================================
-
-
-
   const startNewChat = () => {
-
+    setSidebarOpen(false);
+    setHistoryQuery("");
     setMessages([]);
-
-
-
     setPrompt("");
-
-
-
     setError("");
-
-
-
     setSelectedModel(
-
       "compare"
-
     );
-
     setWebSearchEnabled(false);
-
-
-
     setShowOtherResponses(
-
       {}
-
     );
-
-
-
     setShowModels(false);
-
-
-
     setShowTools(false);
-
-
-
     setShowProfile(false);
-
-
-
     if (
-
       attachment?.preview
-
     ) {
-
       URL.revokeObjectURL(
-
         attachment.preview
-
       );
-
     }
-
-
-
     setAttachment(null);
-
-
-
     setUploadProgress("");
-
-
-
     setUploadError("");
-
-
-
     setTimeout(() => {
-
       textareaRef.current
-
         ?.focus();
-
     }, 100);
-
   };
-
-
-
-
-
   // =======================================================
-
   // LOGOUT
-
   // =======================================================
-
-
-
   const logout = () => {
-
     localStorage.removeItem(
-
       "access_token"
-
     );
-
-
-
     localStorage.removeItem(
-
       "user"
-
     );
-
-
-
     navigate(
-
       "/login",
-
       {
-
         replace: true,
-
       }
-
     );
-
   };
-
-
-
-
-
   // =======================================================
-
   // UPLOAD ATTACHMENT
-
   // =======================================================
-
-
-
   const uploadAttachment =
-
     async (selectedFile) => {
-
       if (!selectedFile) {
-
         return;
-
       }
-
-
-
       const maxSize =
-
         10 * 1024 * 1024;
-
-
-
       if (
-
         selectedFile.size >
-
         maxSize
-
       ) {
-
         setUploadError(
-
           "Maximum file size is 10 MB."
-
         );
-
-
-
         return;
-
       }
-
-
-
       setUploadError("");
-
-
-
       setUploading(true);
-
-
-
       setUploadProgress(
-
         "Uploading..."
-
       );
-
-
-
       try {
-
         const formData =
-
           new FormData();
-
-
-
         formData.append(
-
           "file",
-
           selectedFile
-
         );
-
-
-
         const data =
-
           await authFetch(
-
             `${API_URL}/upload`,
-
             {
-
               method: "POST",
-
               body: formData,
-
             }
-
           );
-
-
-
         if (!data?.file) {
-
           throw new Error(
-
             "Upload completed but no file information was returned."
-
           );
-
         }
-
-
-
         // Remove old preview
-
         if (
-
           attachment?.preview
-
         ) {
-
           URL.revokeObjectURL(
-
             attachment.preview
-
           );
-
         }
-
-
-
         const preview =
-
           data.file.type ===
-
           "image"
-
             ? URL.createObjectURL(
-
                 selectedFile
-
               )
-
             : null;
-
-
-
         setAttachment({
-
           id:
-
             data.file.id,
-
-
-
           name:
-
             data.file.name,
-
-
-
           type:
-
             data.file.type,
-
-
-
           contentType:
-
             data.file
-
               .content_type,
-
-
-
           extension:
-
             data.file
-
               .extension,
-
-
-
           size:
-
             data.file.size,
-
-
-
           formattedSize:
-
             data.file
-
               .formatted_size,
-
-
-
           preview,
-
-
-
           localFile:
-
             selectedFile,
-
         });
-
-
-
         setUploadProgress(
-
           "Upload complete"
-
         );
-
-
-
         setShowTools(false);
-
       } catch (err) {
-
         console.error(
-
           "Upload error:",
-
           err
-
         );
-
-
-
         setUploadError(
-
           err.message ||
-
             "Unable to upload file."
-
         );
-
-
-
         setUploadProgress(
-
           ""
-
         );
-
       } finally {
-
         setUploading(false);
-
       }
-
     };
-
-
-
-
-
   // =======================================================
-
   // SELECT FILE
-
   // =======================================================
-
-
-
   const handleFileSelect = (
-
     event
-
   ) => {
-
     const selectedFile =
-
       event.target
-
         .files?.[0];
-
-
-
     if (selectedFile) {
-
       uploadAttachment(
-
         selectedFile
-
       );
-
     }
-
-
-
     event.target.value = "";
-
   };
-
-
-
-
-
   // =======================================================
-
   // SELECT IMAGE
-
   // =======================================================
-
-
-
   const handleImageSelect = (
-
     event
-
   ) => {
-
     const selectedFile =
-
       event.target
-
         .files?.[0];
-
-
-
     if (selectedFile) {
-
       uploadAttachment(
-
         selectedFile
-
       );
-
     }
-
-
-
     event.target.value = "";
-
   };
-
-
-
-
-
   // =======================================================
-
   // REMOVE ATTACHMENT
-
   // =======================================================
-
-
-
   const removeAttachment =
-
     async () => {
-
       if (!attachment) {
-
         return;
-
       }
-
-
-
       if (
-
         attachment.preview
-
       ) {
-
         URL.revokeObjectURL(
-
           attachment.preview
-
         );
-
       }
-
-
-
       const fileId =
-
         attachment.id;
-
-
-
       setAttachment(null);
-
-
-
       setUploadProgress("");
-
-
-
       setUploadError("");
-
-
-
       try {
-
         await authFetch(
-
           `${API_URL}/uploads/${fileId}`,
-
           {
-
             method: "DELETE",
-
           }
-
         );
-
       } catch (err) {
-
         console.error(
-
           "Unable to delete file:",
-
           err
-
         );
-
       }
-
     };
-
-
-
-
-
   // =======================================================
-
   // SEND MESSAGE
-
   // =======================================================
-
-
-
   const sendMessage =
-
     async () => {
-
       const cleanPrompt =
-
         prompt.trim();
-
-
-
       if (
-
         !cleanPrompt ||
-
         loading ||
-
         uploading
-
       ) {
-
         return;
-
       }
-
-
-
       setError("");
-
-
-
       const currentAttachment =
-
         attachment;
-
       const currentWebSearch =
         webSearchEnabled;
-
-
-
       const userMessage = {
-
         id:
-
           `user-${Date.now()}`,
-
-
-
         role: "user",
-
-
-
         content:
-
           cleanPrompt,
-
         webSearch:
           currentWebSearch,
-
-
-
         attachment:
-
           currentAttachment
-
             ? {
-
                 id:
-
                   currentAttachment.id,
-
-
-
                 name:
-
                   currentAttachment.name,
-
-
-
                 type:
-
                   currentAttachment.type,
-
-
-
                 formattedSize:
-
                   currentAttachment
-
                     .formattedSize,
-
-
-
                 preview:
-
                   currentAttachment.preview,
-
               }
-
             : null,
-
       };
-
-
-
       setMessages(
-
         (previous) => [
-
           ...previous,
-
           userMessage,
-
         ]
-
       );
-
-
-
       setPrompt("");
-
-
-
       setAttachment(null);
-
-
-
       setUploadProgress("");
-
-
-
       setUploadError("");
-
-
-
       setLoading(true);
-
-
-
       setShowModels(false);
-
-
-
       setShowTools(false);
-
-
-
       try {
-
         // ===============================================
-
         // COMPARE ALL
-
         // ===============================================
-
-
-
         if (
-
           selectedModel ===
-
           "compare"
-
         ) {
-
           const data =
-
             await authFetch(
-
               `${API_URL}/compare`,
-
               {
-
                 method:
-
                   "POST",
-
-
-
                 body:
-
                   JSON.stringify({
-
                     prompt:
-
                       cleanPrompt,
-
-
-
                     mode:
-
                       "Fast Compare",
-
                     web_search:
                       currentWebSearch,
-
-
-
                     // Ready for Step 7 backend
-
                     file_id:
-
                       currentAttachment
-
                         ?.id ||
-
                       null,
-
                   }),
-
               }
-
             );
-
-
-
           // -------------------------------------------------
           // SAVE LATEST VISUAL AI REPORT
           // -------------------------------------------------
-
           const reportData = {
             ...data,
-
             prompt:
               data?.prompt ||
               cleanPrompt,
           };
-
-
           try {
-
             localStorage.setItem(
               "latest_ai_report",
               JSON.stringify(
                 reportData
               )
             );
-
           } catch (storageError) {
-
             console.error(
               "Unable to save latest AI report:",
               storageError
             );
-
           }
-
-
           setMessages(
             (previous) => [
               ...previous,
-
               {
                 id:
                   `compare-${Date.now()}`,
-
                 role:
                   "assistant",
-
                 type:
                   "comparison",
-
                 data:
                   reportData,
               },
             ]
           );
-
         }
-
-
         // ===============================================
-
         // SINGLE MODEL
-
         // ===============================================
-
-
-
         else {
-
           const data =
-
             await authFetch(
-
               `${API_URL}/chat`,
-
               {
-
                 method:
-
                   "POST",
-
-
-
                 body:
-
                   JSON.stringify({
-
                     prompt:
-
                       cleanPrompt,
-
-
-
                     model:
-
                       selectedModel,
-
                     web_search:
                       currentWebSearch,
-
-
-
                     // Ready for Step 7 backend
-
                     file_id:
-
                       currentAttachment
-
                         ?.id ||
-
                       null,
-
                   }),
-
               }
-
             );
-
-
-
           setMessages(
-
             (previous) => [
-
               ...previous,
-
-
-
               {
-
                 id:
-
                   `single-${Date.now()}`,
-
-
-
                 role:
-
                   "assistant",
-
-
-
                 type:
-
                   "single",
-
-
-
                 data,
-
               },
-
             ]
-
           );
-
         }
-
-
-
         loadHistory();
-
       } catch (err) {
-
         console.error(
-
           "AI request error:",
-
           err
-
         );
-
-
-
         const message =
-
           err.message ||
-
           "Unable to complete the request.";
-
-
-
         setError(message);
-
-
-
         setMessages(
-
           (previous) => [
-
             ...previous,
-
-
-
             {
-
               id:
-
                 `error-${Date.now()}`,
-
-
-
               role:
-
                 "assistant",
-
-
-
               type:
-
                 "error",
-
-
-
               content:
-
                 message,
-
             },
-
           ]
-
         );
-
       } finally {
-
         setLoading(false);
-
       }
-
     };
-
-
-
-
-
   // =======================================================
-
   // VOICE INPUT
-
   // =======================================================
-
   const handleVoiceTranscript = (
     spokenText
   ) => {
     const cleanText =
       spokenText?.trim();
-
     if (!cleanText) {
       return;
     }
-
     setPrompt(
       (currentPrompt) => {
         const current =
           currentPrompt.trim();
-
         if (!current) {
           return cleanText;
         }
-
         return `${current} ${cleanText}`;
       }
     );
-
     window.setTimeout(() => {
       textareaRef.current
         ?.focus();
     }, 50);
   };
-
-
-
-
-
   // =======================================================
-
   // ENTER
-
   // =======================================================
-
-
-
   const handleKeyDown = (
-
     event
-
   ) => {
-
     if (
-
       event.key ===
-
         "Enter" &&
-
       !event.shiftKey
-
     ) {
-
       event.preventDefault();
-
-
-
       sendMessage();
-
     }
-
   };
-
-
-
-
-
   // =======================================================
-
   // OPEN HISTORY
-
   // =======================================================
-
-
-
   const openHistoryItem =
-
     async (historyId) => {
-
       setError("");
-
-
-
       try {
-
         const data =
-
           await authFetch(
-
             `${API_URL}/history/${historyId}`
-
           );
-
-
-
         const restored = [];
-
-
-
         if (data.prompt) {
-
           restored.push({
-
             id:
-
               `history-user-${historyId}`,
-
-
-
             role: "user",
-
-
-
             content:
-
               data.prompt,
-
           });
-
         }
-
-
-
         if (
-
           data.interaction_type ===
-
           "single"
-
         ) {
-
           restored.push({
-
             id:
-
               `history-ai-${historyId}`,
-
-
-
             role:
-
               "assistant",
-
-
-
             type:
-
               "single",
-
-
-
             data: {
-
               prompt:
-
                 data.prompt,
-
-
-
               interaction_type:
-
                 "single",
-
-
-
               requested_model:
-
                 data.requested_model,
-
-
-
               selected_model:
-
                 data.selected_model,
-
-
-
               routing:
-
                 data.routing,
-
-
-
               fallback_used:
-
                 data.fallback_used,
-
-
-
               actual_model:
-
                 data.actual_model,
-
-
-
               provider:
-
                 data.provider,
-
-
-
               primary_error:
-
                 data.primary_error,
-
-
-
               model:
-
                 data.model,
-
-
-
               response:
-
                 data.response,
-
-
-
               response_time:
-
                 data.response_time,
-
-
-
               status:
-
                 data.status,
-
-
-
               error:
-
                 data.error,
-
               web_search:
                 data.web_search,
-
               sources:
                 data.sources,
-
             },
-
           });
-
-
-
           if (
-
             data.requested_model ||
-
             data.selected_model
-
           ) {
-
             setSelectedModel(
-
               data.requested_model ||
-
                 data.selected_model
-
             );
-
           }
-
         } else {
-
           restored.push({
-
             id:
-
               `history-ai-${historyId}`,
-
-
-
             role:
-
               "assistant",
-
-
-
             type:
-
               "comparison",
-
-
-
             data,
-
           });
-
-
-
           setSelectedModel(
-
             "compare"
-
           );
-
         }
-
-
-
         setMessages(
-
           restored
-
         );
-
       } catch (err) {
-
         setError(
-
           err.message ||
-
             "Unable to open history."
-
         );
-
       }
-
     };
-
-
-
-
-
   // =======================================================
-
   // DELETE HISTORY
-
   // =======================================================
-
-
-
   const deleteHistory =
-
     async (
-
       event,
-
       historyId
-
     ) => {
-
       event.stopPropagation();
-
-
-
       try {
-
         await authFetch(
-
           `${API_URL}/history/${historyId}`,
-
           {
-
             method:
-
               "DELETE",
-
           }
-
         );
-
-
-
         setHistory(
-
           (previous) =>
-
             previous.filter(
-
               (item) =>
-
                 item.id !==
-
                 historyId
-
             )
-
         );
-
       } catch (err) {
-
         setError(
-
           err.message ||
-
             "Unable to delete history."
-
         );
-
       }
-
     };
-
-
-
-
-
   // =======================================================
-
   // BEST RESPONSE
-
   // =======================================================
-
-
-
   const getBestResponse = (
-
     data
-
   ) => {
-
     if (!data) {
-
       return null;
-
     }
-
-
-
     const best =
-
       data.best_response;
-
-
-
     if (
-
       best?.result ===
-
         "Winner" &&
-
       best?.response
-
     ) {
-
       return {
-
         model:
-
           best.model,
-
-
-
         response:
-
           best.response,
-
-
-
         response_time:
-
           best.response_time,
-
-
-
         word_count:
-
           best.word_count,
-
-
-
         overall_score:
-
           best.overall_score,
-
-
-
         scores:
-
           best.scores,
-
       };
-
     }
-
-
-
     if (
-
       best?.result ===
-
         "Tie" &&
-
       Array.isArray(
-
         best.models
-
       )
-
     ) {
-
       const firstModel =
-
         best.models[0];
-
-
-
       return (
-
         data.responses?.find(
-
           (response) =>
-
             response.model ===
-
               firstModel &&
-
             response.status ===
-
               "success"
-
         ) || null
-
       );
-
     }
-
-
-
     return (
-
       data.responses?.find(
-
         (response) =>
-
           response.status ===
-
           "success"
-
       ) || null
-
     );
-
   };
-
-
-
-
-
   // =======================================================
-
   // OTHER RESPONSES
-
   // =======================================================
-
-
-
   const getOtherResponses = (
-
     data,
-
     best
-
   ) => {
-
     if (
-
       !Array.isArray(
-
         data?.responses
-
       )
-
     ) {
-
       return [];
-
     }
-
-
-
     let bestRemoved =
-
       false;
-
-
-
     return data.responses.filter(
-
       (response) => {
-
         if (
-
           !bestRemoved &&
-
           best &&
-
           response.model ===
-
             best.model &&
-
           response.response ===
-
             best.response
-
         ) {
-
           bestRemoved =
-
             true;
-
-
-
           return false;
-
         }
-
-
-
         return true;
-
       }
-
     );
-
   };
-
-
-
-
-
   // =======================================================
-
   // OPEN VISUAL AI REPORT
-
   // =======================================================
-
-
   const openAIReport = () => {
-
     let report = null;
-
-
     try {
-
       const savedReport =
         localStorage.getItem(
           "latest_ai_report"
         );
-
-
       if (savedReport) {
-
         report =
           JSON.parse(
             savedReport
           );
-
       }
-
     } catch (err) {
-
       console.error(
         "Unable to read latest AI report:",
         err
       );
-
     }
-
-
     // Fallback to the latest comparison already visible
     // in the current workspace.
-
     if (!report) {
-
       const latestComparison =
         [...messages]
           .reverse()
@@ -2643,15 +1121,10 @@ function Workspace() {
                 "comparison" &&
               message.data
           );
-
-
       report =
         latestComparison?.data ||
         null;
-
     }
-
-
     navigate(
       "/ai-report",
       {
@@ -2660,234 +1133,109 @@ function Workspace() {
         },
       }
     );
-
   };
-
-
-
-
-
   // =======================================================
-
   // SHARE
-
   // =======================================================
-
-
-
   const shareConversation =
-
     async () => {
-
       if (
-
         messages.length === 0
-
       ) {
-
         setError(
-
           "There is no conversation to share."
-
         );
-
-
-
         return;
-
       }
-
-
-
       const content =
-
         messages
-
           .map(
-
             (message) => {
-
               if (
-
                 message.role ===
-
                 "user"
-
               ) {
-
                 return (
-
                   `You:\n${message.content}`
-
                 );
-
               }
-
-
-
               if (
-
                 message.type ===
-
                 "single"
-
               ) {
-
                 return `${
-
                   message.data
-
                     ?.model ||
-
                   "AI"
-
                 }:\n${
-
                   message.data
-
                     ?.response ||
-
                   ""
-
                 }`;
-
               }
-
-
-
               if (
-
                 message.type ===
-
                 "comparison"
-
               ) {
-
                 const best =
-
                   getBestResponse(
-
                     message.data
-
                   );
-
-
-
                 return (
-
                   `Best Response - ${
-
                     best?.model ||
-
                     "AI"
-
                   }:\n${
-
                     best?.response ||
-
                     ""
-
                   }`
-
                 );
-
               }
-
-
-
               return "";
-
             }
-
           )
-
           .filter(Boolean)
-
           .join("\n\n");
-
-
-
       try {
-
         if (
-
           navigator.share
-
         ) {
-
           await navigator.share({
-
             title:
-
               "Multi AI Workspace",
-
-
-
             text: content,
-
           });
-
         } else {
-
           await navigator
-
             .clipboard
-
             .writeText(
-
               content
-
             );
-
-
-
           alert(
-
             "Conversation copied to clipboard."
-
           );
-
         }
-
       } catch (err) {
-
         if (
-
           err?.name !==
-
           "AbortError"
-
         ) {
-
           setError(
-
             "Unable to share conversation."
-
           );
-
         }
-
       }
-
     };
-
-
-
-
-
   // =======================================================
   // WEB SEARCH SOURCES
   // =======================================================
-
   const renderSources = (data) => {
     const sources = Array.isArray(data?.sources)
       ? data.sources
       : Array.isArray(data?.web_search?.results)
         ? data.web_search.results
         : [];
-
     if (!sources.length) return null;
-
     return (
       <div
         className="web-search-sources"
@@ -2911,7 +1259,6 @@ function Workspace() {
             {sources.length}
           </span>
         </div>
-
         <div style={{ display: "grid", gap: "8px" }}>
           {sources.map((source, index) => {
             const url = source?.url || "";
@@ -2919,9 +1266,7 @@ function Workspace() {
               source?.title ||
               source?.domain ||
               `Source ${index + 1}`;
-
             let domain = source?.domain || "";
-
             if (!domain && url) {
               try {
                 domain = new URL(url).hostname.replace(/^www\./, "");
@@ -2929,7 +1274,6 @@ function Workspace() {
                 domain = "";
               }
             }
-
             return (
               <a
                 key={`${url}-${index}`}
@@ -2949,13 +1293,11 @@ function Workspace() {
                 <div style={{ fontWeight: 600, fontSize: "13px", lineHeight: 1.35 }}>
                   {index + 1}. {title}
                 </div>
-
                 {domain && (
                   <div style={{ marginTop: "3px", opacity: 0.65, fontSize: "12px" }}>
                     {domain}
                   </div>
                 )}
-
                 {source?.snippet && (
                   <div style={{
                     marginTop: "6px",
@@ -2973,196 +1315,87 @@ function Workspace() {
       </div>
     );
   };
-
-
   // =======================================================
-
   // RENDER COMPARISON
-
   // =======================================================
-
-
-
   const renderComparison = (
-
     message
-
   ) => {
-
     const data =
-
       message.data || {};
-
-
-
     const best =
-
       getBestResponse(data);
-
-
-
     const others =
-
       getOtherResponses(
-
         data,
-
         best
-
       );
-
-
-
     const expanded =
-
       showOtherResponses[
-
         message.id
-
-      ] === true;
-
-
-
+      ] !== false;
     if (!best) {
-
       return (
-
         <div className="assistant-card error-card">
-
           <div className="assistant-title">
-
             Comparison unavailable
-
           </div>
-
-
-
           <p>
-
             No AI model returned
-
             a successful response.
-
           </p>
-
-
-
           {data.responses?.map(
-
             (item, index) => (
-
               <div
-
                 className="failed-model"
-
                 key={`${item.model}-${index}`}
-
               >
-
                 <strong>
-
                   {item.model}
-
                 </strong>
-
-
-
                 <span>
-
                   {item.error ||
-
                     "Model unavailable"}
-
                 </span>
-
               </div>
-
             )
-
           )}
-
         </div>
-
       );
-
     }
-
-
-
     return (
-
       <div className="comparison-wrapper">
-
         <div className="best-card">
-
           <div className="best-header">
-
             <div>
-
               <span className="winner-label">
-
-                🏆 BEST RESPONSE
-
+                ✦ TOP-RANKED RESPONSE
               </span>
-
-
-
               <h2>
-
                 {best.model}
-
               </h2>
-
             </div>
-
-
-
             <div className="best-meta">
-
               {best.overall_score !=
-
                 null && (
-
                 <span className="score-pill">
-
                   Score{" "}
-
                   {Number(
-
                     best.overall_score
-
                   ).toFixed(2)}
-
                 </span>
-
               )}
-
-
-
               {best.response_time !=
-
                 null && (
-
                 <span>
-
                   {
-
                     best.response_time
-
                   }{" "}
-
                   sec
-
                 </span>
-
               )}
-
             </div>
-
           </div>
-
-
-
           <div className="response-text markdown-response">
              <CitationText
                 content={best.response}
@@ -3173,9 +1406,6 @@ function Workspace() {
                 }
               />
            </div>
-
-
-
           <div className="response-actions response-export-actions">
             <ResponseActions
               content={best.response}
@@ -3183,193 +1413,91 @@ function Workspace() {
               prompt={data.prompt || ""}
             />
           </div>
-
           {renderSources(data)}
-
         </div>
-
-
-
         {others.length > 0 && (
-
           <div className="other-responses">
-
             <button
-
               className="other-toggle"
-
               onClick={() =>
-
                 setShowOtherResponses(
-
                   (previous) => ({
-
                     ...previous,
-
-
-
                     [message.id]:
-
                       !expanded,
-
                   })
-
                 )
-
               }
-
             >
-
               <span>
-
                 {expanded
-
                   ? "⌃"
-
                   : "⌄"}
-
               </span>
-
-
-
               {expanded
-
                 ? "Hide other AI responses"
-
                 : `View other AI responses (${others.length})`}
-
             </button>
-
-
-
             {expanded && (
-
-              <div className="other-list">
-
+              <div className="other-list" aria-label="Other model responses">
                 {others.map(
-
                   (
-
                     response,
-
                     index
-
                   ) => (
-
                     <div
-
                       className="model-result-card"
-
                       key={`${response.model}-${index}`}
-
                     >
-
                       <div className="model-result-header">
-
                         <div>
-
                           <span className="rank-label">
-
                             {response.rank
-
                               ? `#${response.rank}`
-
                               : "AI"}
-
                           </span>
-
-
-
                           <h3>
-
                             {
-
                               response.model
-
                             }
-
                           </h3>
-
                         </div>
-
-
-
                         {response.status ===
-
                         "success" ? (
-
                           <div className="model-stats">
-
                             {response.overall_score !=
-
                               null && (
-
                               <span>
-
                                 Score{" "}
-
                                 {Number(
-
                                   response.overall_score
-
                                 ).toFixed(
-
                                   2
-
                                 )}
-
                               </span>
-
                             )}
-
-
-
                             {response.response_time !=
-
                               null && (
-
                               <span>
-
                                 {
-
                                   response.response_time
-
                                 }{" "}
-
                                 sec
-
                               </span>
-
                             )}
-
                           </div>
-
                         ) : (
-
                           <span className="unavailable-pill">
-
                             {response.status ===
-
                             "rate_limited"
-
                               ? "Rate Limited"
-
                               : "Unavailable"}
-
                           </span>
-
                         )}
-
                       </div>
-
-
-
                       {response.status ===
-
                       "success" ? (
-
                         <>
-
                           <div className="response-text secondary-response markdown-response">
                             <CitationText
                               content={response.response}
@@ -3380,9 +1508,6 @@ function Workspace() {
                               }
                             />
                           </div>
-
-
-
                           <div className="response-actions response-export-actions">
                             <ResponseActions
                               content={response.response}
@@ -3390,235 +1515,106 @@ function Workspace() {
                               prompt={data.prompt || ""}
                             />
                           </div>
-
           {renderSources(data)}
-
                         </>
-
                       ) : (
-
                         <div className="model-error">
-
                           {response.error ||
-
                             "This model is currently unavailable."}
-
                         </div>
-
                       )}
-
                     </div>
-
                   )
-
                 )}
-
               </div>
-
             )}
-
           </div>
-
         )}
-
-
-
         <div className="comparison-summary">
-
           <span>
-
             {data.models_compared ??
-
               0}{" "}
-
             /{" "}
-
             {data.models_requested ??
-
               4}{" "}
-
             models compared
-
           </span>
-
-
-
           <span>
-
             {data.evaluation_method ||
-
               "Lightweight Local Evaluation"}
-
           </span>
-
         </div>
-
       </div>
-
     );
-
   };
-
-
-
-
-
   // =======================================================
-
   // SINGLE RESPONSE
-
   // =======================================================
-
-
-
   const renderSingleResponse = (
-
     message
-
   ) => {
-
     const data =
-
       message.data || {};
-
-
-
     if (
-
       data.status &&
-
       data.status !==
-
         "success"
-
     ) {
-
       return (
-
         <div className="assistant-card error-card">
-
           <div className="assistant-title">
-
             {data.model ||
-
               "Selected AI"}
-
           </div>
-
-
-
           <div className="model-error">
-
             {data.error ||
-
               "The selected model is unavailable."}
-
           </div>
-
         </div>
-
       );
-
     }
-
-
-
     return (
-
       <div className="assistant-card">
-
         <div className="single-model-heading">
-
           <div className="model-avatar">
-
             {(data.model ||
-
               "AI")
-
               .charAt(0)
-
               .toUpperCase()}
-
           </div>
-
-
-
           <div>
-
             <strong>
-
               {data.model ||
-
                 "AI Assistant"}
-
             </strong>
-
-
-
             <div className="small-meta">
-
               {data.requested_model === "auto" &&
-
                 data.routing?.task && (
-
                   <span>
-
                     ⚡ Auto Select · {data.routing.task}
-
                   </span>
-
                 )}
-
-
-
               {data.actual_model && (
-
                 <span>
-
                   {data.requested_model === "auto"
-
                     ? " · "
-
                     : ""}
-
                   Model: {data.actual_model}
-
                 </span>
-
               )}
-
-
-
               {data.provider && (
-
                 <span>
-
                   {" · "}Provider: {data.provider}
-
                 </span>
-
               )}
-
-
-
               {data.response_time != null && (
-
                 <span>
-
                   {" · "}{data.response_time} sec
-
                 </span>
-
               )}
-
             </div>
-
           </div>
-
         </div>
-
-
-
         <div className="response-text markdown-response">
            <CitationText
              content={data.response || "No response returned."}
@@ -3629,9 +1625,6 @@ function Workspace() {
              }
            />
          </div>
-
-
-
         {data.response && (
           <>
             <div className="response-actions response-export-actions">
@@ -3641,316 +1634,137 @@ function Workspace() {
                 prompt={data.prompt || ""}
               />
             </div>
-
             {renderSources(data)}
           </>
         )}
-
       </div>
-
     );
-
   };
-
-
-
-
-
   // =======================================================
-
   // USER INITIAL
-
   // =======================================================
-
-
-
   const userInitial =
-
     user?.name
-
       ?.charAt(0)
-
       ?.toUpperCase() ||
-
     "U";
-
-
-
-
-
   // =======================================================
-
   // UI
-
   // =======================================================
-
-
-
   return (
-
-    <div className="app-shell">
-
-
-
+    <div className={`app-shell workspace-v2 ${sidebarOpen ? "sidebar-open" : ""}`}>
+      {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
       {/* ===================================================
-
           SIDEBAR
-
       =================================================== */}
-
-
-
-      <aside className="sidebar">
-
-
-
+      <aside className="sidebar" id="workspace-sidebar" aria-label="Workspace navigation">
         <div className="sidebar-top">
-
-
-
           <div className="brand">
-
-            <div className="brand-icon">
-
-              ✦
-
-            </div>
-
-
-
+            <div className="brand-icon"><Sparkles size={21} /></div>
             <div>
-
               <strong>
-
                 Multi AI
-
               </strong>
-
-
-
               <span>
-
-                Workspace
-
+                Compare. Discover. Create.
               </span>
-
             </div>
-
+            <button className="sidebar-close" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}><X size={19} /></button>
           </div>
-
-
-
           <button
-
             className="new-chat-button"
-
             onClick={
-
               startNewChat
-
             }
-
           >
-
-            <span>＋</span>
-
-            New chat
-
+            <Plus size={18} />
+            New comparison
           </button>
-
-
-
         </div>
-
-
-
-
-
+        <nav className="workspace-shortcuts" aria-label="Creative tools">
+          <button onClick={() => { setShowImageCreator(true); setSidebarOpen(false); }}><ImagePlus size={18} /> Create an image <ArrowUpRight size={15} /></button>
+          <button onClick={openAIReport}><BarChart3 size={18} /> Comparison report <ArrowUpRight size={15} /></button>
+        </nav>
+        <label className="history-search"><Search size={16} /><input aria-label="Search conversation history" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} placeholder="Search your chats" /></label>
         {/* HISTORY */}
-
-
-
         <div className="history-section">
-
-
-
           <div className="sidebar-label">
-
-            Recent
-
+            Recent conversations <span>{history.length}</span>
           </div>
-
-
-
           {historyLoading && (
-
             <div className="sidebar-muted">
-
               Loading...
-
             </div>
-
           )}
-
-
-
           {!historyLoading &&
-
             history.length ===
-
               0 && (
-
               <div className="sidebar-muted">
-
-                No recent chats
-
+                Your conversations will appear here. Start with a question below.
               </div>
-
             )}
-
-
-
           <div className="history-list">
-
-
-
-            {history.map(
-
+            {historyQuery && !history.some(item => (item.prompt || "Untitled chat").toLowerCase().includes(historyQuery.toLowerCase())) && <p className="sidebar-muted">No matching conversations.</p>}
+            {history.filter(item => (item.prompt || "Untitled chat").toLowerCase().includes(historyQuery.toLowerCase())).map(
               (item) => (
-
                 <button
-
                   className="history-item"
-
                   key={item.id}
-
-                  onClick={() =>
-
-                    openHistoryItem(
-
-                      item.id
-
-                    )
-
-                  }
-
+                  onClick={() => { openHistoryItem(item.id); setSidebarOpen(false); }}
                 >
-
                   <div className="history-content">
-
                     <span className="history-title">
-
                       {item.prompt ||
-
                         "Untitled chat"}
-
                     </span>
-
-
-
                     <span className="history-type">
-
                       {item.interaction_type ===
-
                       "single"
-
                         ? item.model ||
-
                           item.selected_model ||
-
                           "AI Chat"
-
                         : "Compare All"}
-
                     </span>
-
                   </div>
-
-
-
                   <span
-
                     className="history-delete"
-
                     role="button"
-
                     tabIndex={0}
-
                     onClick={(
-
                       event
-
                     ) =>
-
                       deleteHistory(
-
                         event,
-
                         item.id
-
                       )
-
                     }
-
                     onKeyDown={(
-
                       event
-
                     ) => {
-
                       if (
-
                         event.key ===
-
                         "Enter"
-
                       ) {
-
                         deleteHistory(
-
                           event,
-
                           item.id
-
                         );
-
                       }
-
                     }}
-
                   >
-
                     ×
-
                   </span>
-
                 </button>
-
               )
-
             )}
-
-
-
           </div>
-
-
-
         </div>
-
-
-
-
-
         {/* GENERATED IMAGE RECENTS */}
-
         <div className="image-recents-block">
-
           <div className="image-recents-heading">
             <span>
               Generated Images
             </span>
-
             <button
               type="button"
               onClick={() => {
@@ -3961,20 +1775,17 @@ function Workspace() {
               View all
             </button>
           </div>
-
           {imageRecentsLoading && (
             <div className="image-recents-muted">
               Loading images...
             </div>
           )}
-
           {!imageRecentsLoading &&
             imageRecents.length === 0 && (
               <div className="image-recents-muted">
                 No generated images
               </div>
             )}
-
           <div className="image-recents-list">
             {imageRecents.map(
               (image) => {
@@ -3983,7 +1794,6 @@ function Workspace() {
                   image?.image_url?.startsWith("data:")
                     ? image.image_url
                     : `${API_URL}${image.image_url || ""}`;
-
                 return (
                   <button
                     type="button"
@@ -3993,7 +1803,6 @@ function Workspace() {
                       setSelectedHistoryImageId(
                         image.id
                       );
-
                       setShowImageHistory(
                         true
                       );
@@ -4008,13 +1817,11 @@ function Workspace() {
                         }
                       />
                     </span>
-
                     <span className="image-recent-copy">
                       <strong>
                         {image.prompt ||
                           "Generated image"}
                       </strong>
-
                       <span>
                         {image.style ||
                           "AI image"}
@@ -4028,1381 +1835,467 @@ function Workspace() {
               }
             )}
           </div>
-
         </div>
-
-
         {/* PROFILE */}
-
-
-
         <div className="sidebar-bottom">
-
-
-
-                    {/* AI VISUAL REPORT */}
-
-
-          <button
-
-            type="button"
-
-            className="ai-report-sidebar-button"
-
-            onClick={
-              openAIReport
-            }
-
-            title="Open visual AI comparison report"
-
-          >
-
-            <span className="ai-report-sidebar-icon">
-
-              📊
-
-            </span>
-
-
-            <div className="ai-report-sidebar-text">
-
-              <strong>
-
-                AI Report
-
-              </strong>
-
-
-              <span>
-
-                Visual comparison
-
-              </span>
-
-            </div>
-
-
-            <span className="ai-report-sidebar-arrow">
-
-              ›
-
-            </span>
-
-          </button>
-
-
-
-
-
           {/* PROFILE */}
-
-
 <div
-
             className="menu-container"
-
             style={{
-
               width: "100%",
-
             }}
-
           >
-
-
-
             <button
-
               className="user-box"
-
               style={{
-
                 width: "100%",
-
                 border: "none",
-
                 background:
-
                   "transparent",
-
                 textAlign: "left",
-
               }}
-
               onClick={() =>
-
                 setShowProfile(
-
                   (previous) =>
-
                     !previous
-
                 )
-
               }
-
             >
-
               <div className="user-avatar">
-
                 {userInitial}
-
               </div>
-
-
-
               <div>
-
                 <strong>
-
                   {user?.name ||
-
                     "User"}
-
                 </strong>
-
-
-
                 <span>
-
                   {user?.email ||
-
                     "MCA Project"}
-
                 </span>
-
               </div>
-
             </button>
-
-
-
-
-
             {showProfile && (
-
               <div
-
                 className="popup-menu"
-
                 style={{
-
                   bottom: "55px",
-
                 }}
-
               >
-
                 <div className="menu-title">
-
                   Account
-
                 </div>
-
-
-
                 <button
-
                   type="button"
-
                   onClick={logout}
-
                 >
-
                   <span>↪</span>
-
-
-
                   <div>
-
                     <strong>
-
                       Log out
-
                     </strong>
-
-
-
                     <small>
-
                       Sign out of your
-
                       account
-
                     </small>
-
                   </div>
-
                 </button>
-
               </div>
-
             )}
-
-
-
           </div>
-
-
-
         </div>
-
-
-
       </aside>
-
-
-
-
-
       {/* ===================================================
-
           MAIN
-
       =================================================== */}
-
-
-
       <main className="main-area">
-
-
-
         <header className="topbar">
-
-
-
-          <div>
-
+          <div className="workspace-header-title">
+            <button className="mobile-nav-toggle" aria-label="Open navigation" aria-expanded={sidebarOpen} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><PanelLeft size={21} /></button>
+            <div>
             <h1>
-
-              Multi AI Workspace
-
+              Workspace
             </h1>
-
-
-
             <p>
-
-              Compare multiple AI
-
-              models or choose one
-
-              directly
-
+              A little more perspective.
             </p>
-
           </div>
-
-
-
+          </div>
           <button
-
             className="share-button"
-
             onClick={
-
               shareConversation
-
             }
-
           >
-
-            ↗ Share
-
+            <ArrowUpRight size={16} /> Share chat
           </button>
-
-
-
         </header>
-
-
-
-
-
         {/* =================================================
-
             CHAT AREA
-
         ================================================= */}
-
-
-
         <section className="chat-area">
-
-
-
           {messages.length ===
-
             0 && (
-
             <div className="welcome">
-
-
-
-              <div className="welcome-logo">
-
-                ✦
-
+              <div className="welcome-eyebrow"><Sparkles size={15} /> MORE PERSPECTIVES. BETTER ANSWERS.</div>
+              <h2>One question.<br /><span>More possibilities.</span></h2>
+              <p>Explore answers from different AI models.<br className="desktop-break" /> Compare their perspectives and choose what works for you.</p>
+              <div className="model-quick-picks" aria-label="Choose an AI mode">
+                {MODEL_OPTIONS.map(model => <button key={model.id} type="button" aria-pressed={selectedModel === model.id} disabled={loading || uploading} onClick={() => setSelectedModel(model.id)} className={selectedModel === model.id ? "active" : ""}>
+                  <span className={`model-mark mark-${model.id}`}>{model.icon}</span>{model.name}
+                </button>)}
               </div>
-
-
-
-              <h2>
-
-                How can I help you
-
-                today?
-
-              </h2>
-
-
-
-              <p>
-
-                Compare multiple AI
-
-                models and automatically
-
-                select the best response,
-
-                or choose one AI model
-
-                directly.
-
-              </p>
-
-
-
-
-
+              <div className="starter-heading">A place to start <span>Pick an idea to make it yours</span></div>
               <div className="suggestion-grid">
-
-
-
-                <button
-
-                  onClick={() =>
-
-                    setPrompt(
-
-                      "Explain artificial intelligence in simple words."
-
-                    )
-
-                  }
-
-                >
-
-                  <strong>
-
-                    Explain a topic
-
-                  </strong>
-
-
-
-                  <span>
-
-                    Learn something
-
-                    clearly
-
-                  </span>
-
-                </button>
-
-
-
-
-
-                <button
-
-                  onClick={() =>
-
-                    setPrompt(
-
-                      "Write Python code for a simple calculator."
-
-                    )
-
-                  }
-
-                >
-
-                  <strong>
-
-                    Write code
-
-                  </strong>
-
-
-
-                  <span>
-
-                    Programming
-
-                    assistance
-
-                  </span>
-
-                </button>
-
-
-
-
-
-                <button
-
-                  onClick={() =>
-
-                    setPrompt(
-
-                      "Compare machine learning and deep learning."
-
-                    )
-
-                  }
-
-                >
-
-                  <strong>
-
-                    Compare ideas
-
-                  </strong>
-
-
-
-                  <span>
-
-                    Ask multiple AI
-
-                    models
-
-                  </span>
-
-                </button>
-
-
-
-
-
-                <button
-
-                  onClick={() =>
-
-                    setPrompt(
-
-                      "Create a presentation outline about cloud computing."
-
-                    )
-
-                  }
-
-                >
-
-                  <strong>
-
-                    Create content
-
-                  </strong>
-
-
-
-                  <span>
-
-                    Documents and
-
-                    presentations
-
-                  </span>
-
-                </button>
-
-
-
+                {[
+                  { icon: BookOpen, title: "Understand something", text: "Make a complex topic click", prompt: "Explain artificial intelligence in simple words, with a real-life example." },
+                  { icon: Code2, title: "Build with code", text: "Turn an idea into a solution", prompt: "Write Python code for a simple calculator and explain how it works." },
+                  { icon: Layers, title: "Compare perspectives", text: "See both sides of an idea", prompt: "Compare machine learning and deep learning, including when to use each." },
+                  { icon: PenLine, title: "Find the right words", text: "Give your first draft a start", prompt: "Create a presentation outline about cloud computing for college students." },
+                ].map(({icon: Icon, title, text, prompt: starter}) => <button key={title} onClick={() => { setPrompt(starter); textareaRef.current?.focus(); }}>
+                  <span className="starter-icon"><Icon size={20} /></span><strong>{title}</strong><span>{text}</span><ArrowUpRight className="starter-arrow" size={16} />
+                </button>)}
               </div>
-
-
-
             </div>
-
           )}
-
-
-
-
-
           {/* MESSAGES */}
-
-
-
           <div className="messages">
-
-
-
             {messages.map(
-
               (message) => (
-
                 <div
-
                   className={`message-row ${
-
                     message.role ===
-
                     "user"
-
                       ? "user-row"
-
                       : "assistant-row"
-
                   }`}
-
                   key={message.id}
-
                 >
-
-
-
                   {message.role ===
-
                   "user" ? (
-
-
-
                     <div className="user-message">
-
-
-
                       {message.attachment && (
-
                         <div className="message-attachment">
-
-
-
                           {message.attachment
-
                             .type ===
-
                             "image" &&
-
                             message.attachment
-
                               .preview && (
-
                               <img
-
                                 src={
-
                                   message
-
                                     .attachment
-
                                     .preview
-
                                 }
-
                                 alt={
-
                                   message
-
                                     .attachment
-
                                     .name
-
                                 }
-
                                 className="message-image-preview"
-
                               />
-
                             )}
-
-
-
                           <div className="message-file-info">
-
-
-
                             <span>
-
                               {message
-
                                 .attachment
-
                                 .type ===
-
                               "image"
-
                                 ? "🖼"
-
                                 : "📄"}
-
                             </span>
-
-
-
                             <div>
-
                               <strong>
-
                                 {
-
                                   message
-
                                     .attachment
-
                                     .name
-
                                 }
-
                               </strong>
-
-
-
                               <small>
-
                                 {
-
                                   message
-
                                     .attachment
-
                                     .formattedSize
-
                                 }
-
                               </small>
-
                             </div>
-
-
-
                           </div>
-
-
-
                         </div>
-
                       )}
-
-
-
                       <div>
-
                         {
-
                           message.content
-
                         }
-
                       </div>
-
-
-
                     </div>
-
-
-
                   ) : message.type ===
-
                     "comparison" ? (
-
-
-
                     renderComparison(
-
                       message
-
                     )
-
-
-
                   ) : message.type ===
-
                     "single" ? (
-
-
-
                     renderSingleResponse(
-
                       message
-
                     )
-
-
-
                   ) : (
-
-
-
                     <div className="assistant-card error-card">
-
                       {
-
                         message.content
-
                       }
-
                     </div>
-
-
-
                   )}
-
-
-
                 </div>
-
               )
-
             )}
-
-
-
-
-
             {/* LOADING */}
-
-
-
             {loading && (
-
               <div className="message-row assistant-row">
-
-
-
                 <div className="thinking-card">
-
-
-
                   <div className="thinking-dots">
-
                     <span />
-
                     <span />
-
                     <span />
-
                   </div>
-
-
-
                   <div>
-
                     {selectedModel ===
-
                     "compare"
-
                       ? "Comparing AI models..."
-
                       : `Waiting for ${selectedModelInfo.name}...`}
-
                   </div>
-
-
-
                 </div>
-
-
-
               </div>
-
             )}
-
-
-
-
-
             <div
-
               ref={
-
                 messagesEndRef
-
               }
-
             />
-
-
-
           </div>
-
-
-
         </section>
-
-
-
-
-
         {/* =================================================
-
             ERROR
-
         ================================================= */}
-
-
-
         {error && (
-
           <div className="global-error">
-
-
-
             <span>
-
               {error}
-
             </span>
-
-
-
             <button
-
               onClick={() =>
-
                 setError("")
-
               }
-
             >
-
               ×
-
             </button>
-
-
-
           </div>
-
         )}
-
-
-
-
-
         {/* =================================================
-
             COMPOSER
-
         ================================================= */}
-
-
-
         <div className="composer-wrapper">
-
-
-
           <div className="composer">
-
-
-
-
-
             {/* Hidden document input */}
-
-
-
             <input
-
               ref={fileInputRef}
-
               type="file"
-
               hidden
-
               accept=".pdf,.txt,.docx,.csv,.json"
-
               onChange={
-
                 handleFileSelect
-
               }
-
             />
-
-
-
-
-
             {/* Hidden image input */}
-
-
-
             <input
-
               ref={imageInputRef}
-
               type="file"
-
               hidden
-
               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-
               onChange={
-
                 handleImageSelect
-
               }
-
             />
-
-
-
-
-
             {/* =============================================
-
                 ATTACHMENT PREVIEW
-
             ============================================= */}
-
-
-
             {attachment && (
-
               <div className="attachment-preview">
-
-
-
                 {attachment.type ===
-
                   "image" &&
-
                   attachment.preview && (
-
                     <img
-
                       src={
-
                         attachment.preview
-
                       }
-
                       alt={
-
                         attachment.name
-
                       }
-
                       className="attachment-thumbnail"
-
                     />
-
                   )}
-
-
-
                 <div className="attachment-details">
-
-
-
                   <span className="attachment-icon">
-
                     {attachment.type ===
-
                     "image"
-
                       ? "🖼"
-
                       : "📄"}
-
                   </span>
-
-
-
                   <div>
-
                     <strong>
-
                       {
-
                         attachment.name
-
                       }
-
                     </strong>
-
-
-
                     <small>
-
                       {
-
                         attachment.formattedSize
-
                       }
-
                     </small>
-
                   </div>
-
-
-
                 </div>
-
-
-
-
-
                 <button
-
                   type="button"
-
                   className="attachment-remove"
-
                   onClick={
-
                     removeAttachment
-
                   }
-
                   title="Remove attachment"
-
                 >
-
                   ×
-
                 </button>
-
-
-
               </div>
-
             )}
-
-
-
-
-
             {/* UPLOAD STATUS */}
-
-
-
             {uploading && (
-
               <div className="upload-status">
-
                 ⏳ Uploading attachment...
-
               </div>
-
             )}
-
-
-
             {!uploading &&
-
               uploadProgress &&
-
               attachment && (
-
                 <div className="upload-success">
-
                   ✓{" "}
-
                   {uploadProgress}
-
                 </div>
-
               )}
-
-
-
             {uploadError && (
-
               <div className="upload-error">
-
                 {uploadError}
-
               </div>
-
             )}
-
-
-
-
-
             {/* TEXTAREA */}
-
-
-
             <textarea
-
+              aria-label="Your question or prompt"
               ref={textareaRef}
-
               value={prompt}
-
               onChange={(
-
                 event
-
               ) =>
-
                 setPrompt(
-
                   event.target.value
-
                 )
-
               }
-
               onKeyDown={
-
                 handleKeyDown
-
               }
-
               placeholder={
-
                 attachment
-
                   ? "Ask something about this attachment..."
-
-                  : "Ask anything..."
-
+                  : "Ask a question. Explore the possibilities..."
               }
-
               rows={1}
-
               disabled={
-
                 loading ||
-
                 uploading
-
               }
-
             />
-
-
-
-
-
             <div className="composer-bottom">
-
-
-
               <div className="composer-left">
-
-
-
-
-
                 {/* =========================================
-
                     PLUS MENU
-
                 ========================================= */}
-
-
-
                 <div className="menu-container">
-
-
-
                   <button
-
                     className="circle-button"
-
                     onClick={() => {
-
                       setShowTools(
-
                         (previous) =>
-
                           !previous
-
                       );
-
-
-
                       setShowModels(
-
                         false
-
                       );
-
                     }}
-
                     title="Add"
-
                     type="button"
-
                   >
-
-                    ＋
-
+                    <Plus size={19} />
                   </button>
-
-
-
-
-
                   {showTools && (
-
                     <div className="popup-menu tools-menu">
-
-
-
                       <div className="menu-title">
-
                         Add & Create
-
                       </div>
-
-
-
-
-
                       {/* UPLOAD FILE */}
-
-
-
                       <button
-
                         type="button"
-
                         disabled={
-
                           uploading
-
                         }
-
                         onClick={() => {
-
                           setShowTools(
-
                             false
-
                           );
-
-
-
                           fileInputRef
-
                             .current
-
                             ?.click();
-
                         }}
-
                       >
-
                         <span>
-
                           📎
-
                         </span>
-
-
-
                         <div>
-
                           <strong>
-
                             Upload file
-
                           </strong>
-
-
-
                           <small>
-
                             PDF, DOCX, TXT,
-
                             CSV, JSON
-
                           </small>
-
                         </div>
-
                       </button>
-
-
-
-
-
                       {/* UPLOAD IMAGE */}
-
-
-
                       <button
-
                         type="button"
-
                         disabled={
-
                           uploading
-
                         }
-
                         onClick={() => {
-
                           setShowTools(
-
                             false
-
                           );
-
-
-
                           imageInputRef
-
                             .current
-
                             ?.click();
-
                         }}
-
                       >
-
                         <span>
-
                           🖼
-
                         </span>
-
-
-
                         <div>
-
                           <strong>
-
                             Upload image
-
                           </strong>
-
-
-
                           <small>
-
                             PNG, JPG, JPEG,
-
                             WEBP
-
                           </small>
-
                         </div>
-
                       </button>
-
-
-
-
-
                       <div className="menu-divider" />
-
-
-
-
-
                       {/* CREATE IMAGE */}
-
-
-
                       <button
                       type="button"
                       onClick={() => {
@@ -5415,24 +2308,16 @@ function Workspace() {
                       <span>
                         ✦
                       </span>
-
                       <div>
                         <strong>
                           Create image
                         </strong>
-
                         <small>
                           Generate with AI
                         </small>
                       </div>
                     </button>
-
-
-
-
-
                       {/* WEB SEARCH */}
-
                       <div
                         style={{
                           padding: "4px 8px 8px",
@@ -5444,339 +2329,139 @@ function Workspace() {
                           showDescription
                         />
                       </div>
-
                       <div className="menu-divider" />
-
-
-
                       {/* PRESENTATION */}
-
-
-
                       <button
-
                         disabled
-
                         type="button"
-
                       >
-
                         <span>
-
                           ▤
-
                         </span>
-
-
-
                         <div>
-
                           <strong>
-
                             Create presentation
-
                           </strong>
-
-
-
                           <small>
-
                             Coming next
-
                           </small>
-
                         </div>
-
                       </button>
-
-
-
-
-
                       {/* DOCUMENT */}
-
-
-
                       <button
-
                         disabled
-
                         type="button"
-
                       >
-
                         <span>
-
                           📄
-
                         </span>
-
-
-
                         <div>
-
                           <strong>
-
                             Create document
-
                           </strong>
-
-
-
                           <small>
-
                             Coming next
-
                           </small>
-
                         </div>
-
                       </button>
-
-
-
                     </div>
-
                   )}
-
-
-
                 </div>
-
-
-
-
-
-                <WebSearchToggle
-                  compact
-                  enabled={webSearchEnabled}
-                  onChange={setWebSearchEnabled}
-                  disabled={loading || uploading}
-                />
-
-
+                <button type="button" className={`workspace-search-toggle ${webSearchEnabled ? "active" : ""}`} aria-pressed={webSearchEnabled} disabled={loading || uploading} onClick={() => setWebSearchEnabled(value => !value)}><Globe size={16} /> Search</button>
                 {/* =========================================
-
                     MODEL SELECTOR
-
                 ========================================= */}
-
-
-
                 <div className="menu-container">
-
-
-
                   <button
-
                     className="model-selector"
-
+                    aria-expanded={showModels}
+                    disabled={loading || uploading}
                     type="button"
-
                     onClick={() => {
-
                       setShowModels(
-
                         (previous) =>
-
                           !previous
-
                       );
-
-
-
                       setShowTools(
-
                         false
-
                       );
-
                     }}
-
                   >
-
                     <span className="selector-icon">
-
                       {
-
                         selectedModelInfo.icon
-
                       }
-
                     </span>
-
-
-
                     {
-
                       selectedModelInfo.name
-
                     }
-
-
-
                     <span className="chevron">
-
                       ▾
-
                     </span>
-
                   </button>
-
-
-
-
-
                   {showModels && (
-
                     <div className="popup-menu model-menu">
-
-
-
                       <div className="menu-title">
-
                         Choose AI mode
-
                       </div>
-
-
-
-
-
                       {MODEL_OPTIONS.map(
-
                         (model) => (
-
                           <button
-
                             key={
-
                               model.id
-
                             }
-
                             type="button"
-
                             className={
-
                               selectedModel ===
-
                               model.id
-
                                 ? "selected-menu-item"
-
                                 : ""
-
                             }
-
                             onClick={() => {
-
                               setSelectedModel(
-
                                 model.id
-
                               );
-
-
-
                               setShowModels(
-
                                 false
-
                               );
-
                             }}
-
                           >
-
                             <span className="menu-model-icon">
-
                               {
-
                                 model.icon
-
                               }
-
                             </span>
-
-
-
                             <div>
-
                               <strong>
-
                                 {
-
                                   model.name
-
                                 }
-
                               </strong>
-
-
-
                               <small>
-
                                 {model.id ===
-
                                 "compare"
-
                                   ? "Compare all available models"
-
-                                  : `Ask ${model.name} only`}
-
+                                  : model.id === "auto"
+                                    ? "Let the existing smart router choose"
+                                    : `Ask ${model.name} only`}
                               </small>
-
                             </div>
-
-
-
                             {selectedModel ===
-
                               model.id && (
-
                               <span className="check">
-
                                 ✓
-
                               </span>
-
                             )}
-
-
-
                           </button>
-
                         )
-
                       )}
-
-
-
                     </div>
-
                   )}
-
-
-
                 </div>
-
-
-
               </div>
-
-
-
-
-
               {/* ===========================================
-
                   VOICE INPUT
-
               =========================================== */}
-
-
-
               <VoiceInput
                 onTranscript={
                   handleVoiceTranscript
@@ -5787,88 +2472,37 @@ function Workspace() {
                 }
                 defaultLanguage="en-IN"
               />
-
-
-
-
-
               {/* ===========================================
-
                   SEND
-
               =========================================== */}
-
-
-
               <button
-
                 className="send-button"
-
                 disabled={
-
                   loading ||
-
                   uploading ||
-
                   !prompt.trim()
-
                 }
-
                 onClick={
-
                   sendMessage
-
                 }
-
-                title="Send"
-
+                aria-label={selectedModel === "compare" ? "Compare responses" : "Send prompt"}
+                title={selectedModel === "compare" ? "Compare responses" : "Send prompt"}
                 type="button"
-
               >
-
-                ↑
-
+                <span>{loading ? "Working" : selectedModel === "compare" ? "Compare" : "Send"}</span><ArrowUp size={18} />
               </button>
-
-
-
             </div>
-
-
-
           </div>
-
-
-
-
-
           <div className="composer-note">
-
             AI responses may contain
-
             mistakes. Verify important
-
             information.
-
           </div>
-
-
-
         </div>
-
-
-
       </main>
-
-
-
-    
-
-
       {/* ===================================================
           IMAGE CREATOR
       =================================================== */}
-
       <ImageCreator
         open={showImageCreator}
         onClose={() => {
@@ -5877,11 +2511,9 @@ function Workspace() {
         }}
         apiBaseUrl={API_URL}
       />
-
       {/* ===================================================
           IMAGE HISTORY
       =================================================== */}
-
       <ImageHistory
         isOpen={showImageHistory}
         onClose={() => {
@@ -5893,17 +2525,7 @@ function Workspace() {
         accessToken={getToken()}
         initialImageId={selectedHistoryImageId}
       />
-
-
-
 </div>
-
   );
-
 }
-
-
-
-
-
 export default Workspace;
