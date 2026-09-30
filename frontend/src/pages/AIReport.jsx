@@ -996,327 +996,70 @@ function AIReport() {
 
         {/* ====================================================
 
-            MODEL PERFORMANCE
+            PERFORMANCE DASHBOARD
 
         ==================================================== */}
 
-
-
-        <section
-
-          style={
-
-            styles.section
-
-          }
-
-        >
-
-
-
-          <div
-
-            style={
-
-              styles.sectionHeading
-
-            }
-
-          >
-
-
-
+        <section style={styles.section}>
+          <div style={styles.sectionHeading}>
             <div>
-
-
-
-              <h2
-
-                style={
-
-                  styles.sectionTitle
-
-                }
-
-              >
-
-                Model Performance
-
-              </h2>
-
-
-
-
-
-              <p
-
-                style={
-
-                  styles.mutedText
-
-                }
-
-              >
-
-                Overall evaluation score
-
-                for each AI response.
-
+              <div style={styles.sectionLabel}>PERFORMANCE DASHBOARD</div>
+              <h2 style={styles.sectionTitle}>AI Model Performance</h2>
+              <p style={styles.mutedText}>
+                A visual overview of score distribution, ranking strength and
+                speed for the current comparison.
               </p>
+            </div>
+          </div>
 
-
-
+          <div style={styles.dashboardVisualGrid}>
+            <div style={styles.dashboardVisualCard}>
+              <div style={styles.visualCardHeader}>
+                <div>
+                  <strong style={styles.visualCardTitle}>Overall Scores</strong>
+                  <span style={styles.visualCardSubtitle}>Score out of 10</span>
+                </div>
+                <span style={styles.visualPill}>BAR</span>
+              </div>
+              <ReportVisualChart type="bar" data={ranking} />
             </div>
 
-
-
-          </div>
-
-
-
-
-
-          <div
-
-            style={
-
-              styles.chartCard
-
-            }
-
-          >
-
-
-
-            {ranking.length === 0 ? (
-
-
-
-              <div
-
-                style={
-
-                  styles.noData
-
-                }
-
-              >
-
-                No model score data
-
-                available.
-
+            <div style={styles.dashboardVisualCard}>
+              <div style={styles.visualCardHeader}>
+                <div>
+                  <strong style={styles.visualCardTitle}>Score Share</strong>
+                  <span style={styles.visualCardSubtitle}>Relative model performance</span>
+                </div>
+                <span style={styles.visualPill}>DONUT</span>
               </div>
-
-
-
-            ) : (
-
-
-
-              ranking.map(
-
-                (
-
-                  item,
-
-                  index
-
-                ) => {
-
-
-
-                  const score =
-
-                    getScore(item);
-
-
-
-                  const percentage =
-
-                    getScorePercentage(
-
-                      score
-
-                    );
-
-
-
-
-
-                  return (
-
-
-
-                    <div
-
-                      key={
-
-                        `${getModelName(
-
-                          item
-
-                        )}-${index}`
-
-                      }
-
-                      style={
-
-                        styles.barRow
-
-                      }
-
-                    >
-
-
-
-                      <div
-
-                        style={
-
-                          styles.barLabelRow
-
-                        }
-
-                      >
-
-
-
-                        <div
-
-                          style={
-
-                            styles.modelLabel
-
-                          }
-
-                        >
-
-
-
-                          <span
-
-                            style={
-
-                              styles.positionBadge
-
-                            }
-
-                          >
-
-                            {index + 1}
-
-                          </span>
-
-
-
-
-
-                          <strong>
-
-                            {getModelName(
-
-                              item
-
-                            )}
-
-                          </strong>
-
-
-
-                        </div>
-
-
-
-
-
-                        <strong
-
-                          style={
-
-                            styles.scoreText
-
-                          }
-
-                        >
-
-                          {score.toFixed(
-
-                            2
-
-                          )}
-
-                        </strong>
-
-
-
-                      </div>
-
-
-
-
-
-                      <div
-
-                        style={
-
-                          styles.barTrack
-
-                        }
-
-                      >
-
-
-
-                        <div
-
-                          style={{
-
-                            ...styles.barFill,
-
-
-
-                            width:
-
-                              `${percentage}%`,
-
-                          }}
-
-                        />
-
-
-
-                      </div>
-
-
-
-                    </div>
-
-
-
-                  );
-
-
-
-                }
-
-              )
-
-
-
-            )}
-
-
-
+              <ReportVisualChart type="donut" data={ranking} />
+            </div>
           </div>
 
+          <div style={styles.dashboardVisualGrid}>
+            <div style={styles.dashboardVisualCard}>
+              <div style={styles.visualCardHeader}>
+                <div>
+                  <strong style={styles.visualCardTitle}>Score Trend</strong>
+                  <span style={styles.visualCardSubtitle}>Performance across ranked models</span>
+                </div>
+                <span style={styles.visualPill}>AREA</span>
+              </div>
+              <ReportVisualChart type="area" data={ranking} />
+            </div>
 
-
+            <div style={styles.dashboardVisualCard}>
+              <div style={styles.visualCardHeader}>
+                <div>
+                  <strong style={styles.visualCardTitle}>Speed vs Quality</strong>
+                  <span style={styles.visualCardSubtitle}>Response time compared with score</span>
+                </div>
+                <span style={styles.visualPill}>SCATTER</span>
+              </div>
+              <ReportVisualChart type="scatter" data={ranking} />
+            </div>
+          </div>
         </section>
-
-
-
-
 
         {/* ====================================================
 
@@ -1328,10 +1071,10 @@ function AIReport() {
 
           <div style={styles.sectionHeading}>
             <div>
-              <h2 style={styles.sectionTitle}>Visual Analytics</h2>
+              <div style={styles.sectionLabel}>INTERACTIVE EXPLORER</div>
+              <h2 style={styles.sectionTitle}>Explore the Comparison</h2>
               <p style={styles.mutedText}>
-                Manually switch between multiple visual graphs using the current
-                AI model comparison scores and response-time data.
+                Switch between chart types to inspect the same comparison from different visual perspectives.
               </p>
             </div>
           </div>
@@ -1822,647 +1565,103 @@ function AIReport() {
 
         ==================================================== */}
 
-
-
-        <section
-
-          style={
-
-            styles.section
-
-          }
-
-        >
-
-
-
-          <div
-
-            style={
-
-              styles.sectionHeading
-
-            }
-
-          >
-
-
-
+        <section style={styles.section}>
+          <div style={styles.sectionHeading}>
             <div>
-
-
-
-              <h2
-
-                style={
-
-                  styles.sectionTitle
-
-                }
-
-              >
-
-                Model Ranking
-
-              </h2>
-
-
-
-
-
-              <p
-
-                style={
-
-                  styles.mutedText
-
-                }
-
-              >
-
-                Models ordered by their
-
-                overall evaluation score.
-
+              <div style={styles.sectionLabel}>LEADERBOARD</div>
+              <h2 style={styles.sectionTitle}>Model Ranking</h2>
+              <p style={styles.mutedText}>
+                Visual leaderboard based on the overall evaluation score.
               </p>
-
-
-
             </div>
-
-
-
           </div>
 
-
-
-
-
-          <div
-
-            style={
-
-              styles.rankingCard
-
-            }
-
-          >
-
-
-
-            {ranking.length === 0 ? (
-
-
-
-              <div
-
-                style={
-
-                  styles.noData
-
-                }
-
-              >
-
-                No ranking data
-
-                available.
-
-              </div>
-
-
-
-            ) : (
-
-
-
-              ranking.map(
-
-                (
-
-                  item,
-
-                  index
-
-                ) => (
-
-
-
-                  <div
-
-                    key={
-
-                      `rank-${getModelName(
-
-                        item
-
-                      )}-${index}`
-
-                    }
-
-                    style={
-
-                      styles.rankingRow
-
-                    }
-
-                  >
-
-
-
-                    <div
-
-                      style={
-
-                        styles.rankLeft
-
-                      }
-
-                    >
-
-
-
-                      <span
-
-                        style={
-
-                          styles.rankNumber
-
-                        }
-
-                      >
-
-
-
-                        {index === 0
-
-                          ? "🥇"
-
-                          : index === 1
-
-                          ? "🥈"
-
-                          : index === 2
-
-                          ? "🥉"
-
-                          : `#${index + 1}`}
-
-
-
-                      </span>
-
-
-
-
-
-                      <div>
-
-
-
-                        <div
-
-                          style={
-
-                            styles.rankModel
-
-                          }
-
-                        >
-
-                          {getModelName(
-
-                            item
-
-                          )}
-
-                        </div>
-
-
-
-
-
-                        <div
-
-                          style={
-
-                            styles.responseTimeText
-
-                          }
-
-                        >
-
-
-
-                          {getResponseTime(
-
-                            item
-
-                          ).toFixed(2)}
-
-
-
-                          {" "}seconds
-
-
-
-                        </div>
-
-
-
-                      </div>
-
-
-
-                    </div>
-
-
-
-
-
-                    <div
-
-                      style={
-
-                        styles.rankRight
-
-                      }
-
-                    >
-
-
-
-                      <span
-
-                        style={
-
-                          styles.rankScoreLabel
-
-                        }
-
-                      >
-
-                        SCORE
-
-                      </span>
-
-
-
-
-
-                      <strong
-
-                        style={
-
-                          styles.rankScore
-
-                        }
-
-                      >
-
-                        {getScore(
-
-                          item
-
-                        ).toFixed(2)}
-
-                      </strong>
-
-
-
-                    </div>
-
-
-
+          {ranking.length === 0 ? (
+            <div style={styles.noData}>No ranking data available.</div>
+          ) : (
+            <div style={styles.rankCardGrid}>
+              {ranking.map((item, index) => (
+                <article
+                  key={`rank-card-${getModelName(item)}-${index}`}
+                  style={{
+                    ...styles.rankVisualCard,
+                    ...(index === 0 ? styles.rankVisualWinner : {}),
+                  }}
+                >
+                  <div style={styles.rankVisualTop}>
+                    <span style={styles.rankVisualPosition}>
+                      {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `#${index + 1}`}
+                    </span>
+                    <span style={styles.rankVisualScore}>
+                      {getScore(item).toFixed(2)}
+                    </span>
                   </div>
 
+                  <strong style={styles.rankVisualName}>
+                    {getModelName(item)}
+                  </strong>
 
+                  <div style={styles.rankVisualMeta}>
+                    <span>Response time</span>
+                    <strong>{getResponseTime(item).toFixed(2)}s</strong>
+                  </div>
 
-                )
-
-              )
-
-
-
-            )}
-
-
-
-          </div>
-
-
-
+                  <div style={styles.rankMiniTrack}>
+                    <div
+                      style={{
+                        ...styles.rankMiniFill,
+                        width: `${getScorePercentage(getScore(item))}%`,
+                      }}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
-
-
-
-
 
         {/* ====================================================
 
-            RESPONSE TIME
+            RESPONSE TIME ANALYTICS
 
         ==================================================== */}
 
-
-
-        <section
-
-          style={
-
-            styles.section
-
-          }
-
-        >
-
-
-
-          <div
-
-            style={
-
-              styles.sectionHeading
-
-            }
-
-          >
-
-
-
+        <section style={styles.section}>
+          <div style={styles.sectionHeading}>
             <div>
-
-
-
-              <h2
-
-                style={
-
-                  styles.sectionTitle
-
-                }
-
-              >
-
-                Response Time
-
-              </h2>
-
-
-
-
-
-              <p
-
-                style={
-
-                  styles.mutedText
-
-                }
-
-              >
-
-                Lower values indicate
-
-                faster AI responses.
-
+              <div style={styles.sectionLabel}>SPEED ANALYTICS</div>
+              <h2 style={styles.sectionTitle}>Response Time</h2>
+              <p style={styles.mutedText}>
+                Compare model latency visually. Lower response time indicates
+                faster model output.
               </p>
+            </div>
+          </div>
 
-
-
+          <div style={styles.dashboardVisualGrid}>
+            <div style={styles.dashboardVisualCard}>
+              <div style={styles.visualCardHeader}>
+                <div>
+                  <strong style={styles.visualCardTitle}>Response-Time Series</strong>
+                  <span style={styles.visualCardSubtitle}>Seconds by AI model</span>
+                </div>
+                <span style={styles.visualPill}>TIME</span>
+              </div>
+              <ReportVisualChart type="time" data={ranking} />
             </div>
 
-
-
+            <div style={styles.dashboardVisualCard}>
+              <div style={styles.visualCardHeader}>
+                <div>
+                  <strong style={styles.visualCardTitle}>Performance Shape</strong>
+                  <span style={styles.visualCardSubtitle}>Score balance across models</span>
+                </div>
+                <span style={styles.visualPill}>RADAR</span>
+              </div>
+              <ReportVisualChart type="radar" data={ranking} />
+            </div>
           </div>
-
-
-
-
-
-          <div
-
-            style={
-
-              styles.chartCard
-
-            }
-
-          >
-
-
-
-            {
-
-              successfulResponses.length ===
-
-              0
-
-                ? (
-
-
-
-                  <div
-
-                    style={
-
-                      styles.noData
-
-                    }
-
-                  >
-
-                    No response-time data
-
-                    available.
-
-                  </div>
-
-
-
-                )
-
-                : successfulResponses.map(
-
-                    (
-
-                      item,
-
-                      index
-
-                    ) => {
-
-
-
-                      const time =
-
-                        getResponseTime(
-
-                          item
-
-                        );
-
-
-
-                      const width =
-
-                        Math.max(
-
-                          2,
-
-                          (
-
-                            time /
-
-                            maxResponseTime
-
-                          ) * 100
-
-                        );
-
-
-
-
-
-                      return (
-
-
-
-                        <div
-
-                          key={
-
-                            `time-${getModelName(
-
-                              item
-
-                            )}-${index}`
-
-                          }
-
-                          style={
-
-                            styles.barRow
-
-                          }
-
-                        >
-
-
-
-                          <div
-
-                            style={
-
-                              styles.barLabelRow
-
-                            }
-
-                          >
-
-
-
-                            <strong>
-
-                              {getModelName(
-
-                                item
-
-                              )}
-
-                            </strong>
-
-
-
-
-
-                            <span
-
-                              style={
-
-                                styles.timeValue
-
-                              }
-
-                            >
-
-                              {time.toFixed(
-
-                                2
-
-                              )}
-
-                              s
-
-                            </span>
-
-
-
-                          </div>
-
-
-
-
-
-                          <div
-
-                            style={
-
-                              styles.timeTrack
-
-                            }
-
-                          >
-
-
-
-                            <div
-
-                              style={{
-
-                                ...styles.timeFill,
-
-
-
-                                width:
-
-                                  `${width}%`,
-
-                              }}
-
-                            />
-
-
-
-                          </div>
-
-
-
-                        </div>
-
-
-
-                      );
-
-
-
-                    }
-
-                  )
-
-            }
-
-
-
-          </div>
-
-
-
         </section>
-
-
-
-
 
         {/* ====================================================
 
@@ -5456,6 +4655,133 @@ const styles = {
     color: "#6b7280",
     minWidth: "48px",
     textAlign: "right",
+  },
+
+
+  // ==========================================================
+  // REPORT DASHBOARD V2
+  // ==========================================================
+
+  dashboardVisualGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(390px, 1fr))",
+    gap: "16px",
+    marginBottom: "16px",
+  },
+
+  dashboardVisualCard: {
+    minWidth: 0,
+    padding: "16px",
+    border: "1px solid #e5e7eb",
+    borderRadius: "16px",
+    background: "linear-gradient(180deg, #ffffff 0%, #fbfcfd 100%)",
+    boxShadow: "0 6px 24px rgba(15, 23, 42, 0.04)",
+    overflow: "hidden",
+  },
+
+  visualCardHeader: {
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: "12px",
+    marginBottom: "8px",
+    paddingBottom: "12px",
+    borderBottom: "1px solid #eef0f2",
+  },
+
+  visualCardTitle: {
+    display: "block",
+    color: "#111827",
+    fontSize: "13px",
+    fontWeight: "750",
+  },
+
+  visualCardSubtitle: {
+    display: "block",
+    marginTop: "4px",
+    color: "#8a8f98",
+    fontSize: "10px",
+  },
+
+  visualPill: {
+    flexShrink: 0,
+    padding: "5px 8px",
+    borderRadius: "999px",
+    background: "#eef8f5",
+    color: "#0b8064",
+    fontSize: "8px",
+    fontWeight: "800",
+    letterSpacing: "0.08em",
+  },
+
+  rankCardGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+    gap: "12px",
+  },
+
+  rankVisualCard: {
+    padding: "16px",
+    border: "1px solid #e5e7eb",
+    borderRadius: "14px",
+    background: "#ffffff",
+    boxShadow: "0 4px 16px rgba(15, 23, 42, 0.035)",
+  },
+
+  rankVisualWinner: {
+    border: "1px solid #a7e4d3",
+    background: "linear-gradient(145deg, #f0fbf7 0%, #ffffff 75%)",
+    boxShadow: "0 8px 24px rgba(16, 163, 127, 0.10)",
+  },
+
+  rankVisualTop: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "10px",
+    marginBottom: "14px",
+  },
+
+  rankVisualPosition: {
+    fontSize: "20px",
+  },
+
+  rankVisualScore: {
+    color: "#0b8064",
+    fontSize: "22px",
+    fontWeight: "800",
+  },
+
+  rankVisualName: {
+    display: "block",
+    minHeight: "34px",
+    color: "#111827",
+    fontSize: "13px",
+    lineHeight: "1.35",
+  },
+
+  rankVisualMeta: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "8px",
+    marginTop: "12px",
+    color: "#6b7280",
+    fontSize: "10px",
+  },
+
+  rankMiniTrack: {
+    height: "6px",
+    marginTop: "12px",
+    overflow: "hidden",
+    borderRadius: "999px",
+    background: "#edf0f2",
+  },
+
+  rankMiniFill: {
+    height: "100%",
+    borderRadius: "inherit",
+    background: "linear-gradient(90deg, #10a37f 0%, #34c59f 100%)",
   },
 
 };
