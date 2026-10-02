@@ -477,6 +477,71 @@ function AdminDashboard() {
   const [settingsMessage, setSettingsMessage] = useState("");
 
   // ==========================================================
+  // CURRENT MENU
+  // ==========================================================
+
+  const currentMenu = useMemo(() => {
+    return (
+      menuItems.find(
+        (item) =>
+          item.id === activeSection
+      ) ||
+      menuItems[0]
+    );
+  }, [activeSection]);
+
+  // ==========================================================
+  // AUTHENTICATED ADMIN REQUEST
+  // ==========================================================
+  const adminRequest = useCallback(async (path, options = {}) => {
+    const token = getAuthToken();
+
+    if (!token) {
+      clearAuthStorage();
+      window.location.replace("/login");
+      throw new Error("Authentication required.");
+    }
+
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        Accept: "application/json",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        Authorization: `Bearer ${token}`,
+        ...(options.headers || {}),
+      },
+      cache: "no-store",
+    });
+
+    if (response.status === 401) {
+      clearAuthStorage();
+      window.location.replace("/login");
+      throw new Error("Your session has expired.");
+    }
+
+    if (response.status === 403) {
+      throw new Error("Administrator access is required.");
+    }
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        data?.detail ||
+        data?.message ||
+        `Request failed (${response.status}).`
+      );
+    }
+
+    return data;
+  }, []);
+
+  // ==========================================================
   // SETTINGS API + MODULE
   // ==========================================================
   const loadAdminSettings = useCallback(async () => {
@@ -984,71 +1049,6 @@ function AdminDashboard() {
       </section>
     );
   };
-
-  // ==========================================================
-  // CURRENT MENU
-  // ==========================================================
-
-  const currentMenu = useMemo(() => {
-    return (
-      menuItems.find(
-        (item) =>
-          item.id === activeSection
-      ) ||
-      menuItems[0]
-    );
-  }, [activeSection]);
-
-  // ==========================================================
-  // AUTHENTICATED ADMIN REQUEST
-  // ==========================================================
-  const adminRequest = useCallback(async (path, options = {}) => {
-    const token = getAuthToken();
-
-    if (!token) {
-      clearAuthStorage();
-      window.location.replace("/login");
-      throw new Error("Authentication required.");
-    }
-
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      headers: {
-        Accept: "application/json",
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-        Authorization: `Bearer ${token}`,
-        ...(options.headers || {}),
-      },
-      cache: "no-store",
-    });
-
-    if (response.status === 401) {
-      clearAuthStorage();
-      window.location.replace("/login");
-      throw new Error("Your session has expired.");
-    }
-
-    if (response.status === 403) {
-      throw new Error("Administrator access is required.");
-    }
-
-    let data = null;
-    try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        data?.detail ||
-        data?.message ||
-        `Request failed (${response.status}).`
-      );
-    }
-
-    return data;
-  }, []);
 
   // ==========================================================
   // SYSTEM HEALTH API
