@@ -34,7 +34,6 @@ import {
   X,
 } from "lucide-react";
 
-
 // ============================================================
 // API CONFIGURATION
 // ============================================================
@@ -43,7 +42,6 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_URL ||
   "https://multi-ai-comparator-api.onrender.com"
 ).replace(/\/+$/, "");
-
 
 // ============================================================
 // MENU
@@ -102,7 +100,6 @@ const menuItems = [
   },
 ];
 
-
 // ============================================================
 // DEFAULT DATA
 // ============================================================
@@ -117,7 +114,6 @@ const defaultStats = {
   images: 0,
   web_searches: 0,
 };
-
 
 const defaultServices = {
   backend: {
@@ -171,7 +167,6 @@ const defaultServices = {
   },
 };
 
-
 // ============================================================
 // TOKEN HELPERS
 // ============================================================
@@ -188,7 +183,6 @@ function getAuthToken() {
   );
 }
 
-
 function clearAuthStorage() {
   [
     "token",
@@ -201,7 +195,6 @@ function clearAuthStorage() {
     sessionStorage.removeItem(key);
   });
 }
-
 
 // ============================================================
 // FORMATTERS
@@ -216,7 +209,6 @@ function formatNumber(value) {
 
   return new Intl.NumberFormat().format(number);
 }
-
 
 function normalizeStatus(status, available) {
   const value = String(status || "")
@@ -253,7 +245,6 @@ function normalizeStatus(status, available) {
   return "checking";
 }
 
-
 function getStatusLabel(status) {
   switch (status) {
     case "online":
@@ -266,7 +257,6 @@ function getStatusLabel(status) {
       return "Checking";
   }
 }
-
 
 // ============================================================
 // ADMIN DASHBOARD
@@ -292,7 +282,6 @@ function AdminDashboard() {
     mobileSidebar,
     setMobileSidebar,
   ] = useState(false);
-
 
   // ==========================================================
   // DATA STATE
@@ -338,8 +327,6 @@ function AdminDashboard() {
     setLastUpdated,
   ] = useState(null);
 
-
-
   // ==========================================================
   // USER MANAGEMENT STATE
   // ==========================================================
@@ -368,7 +355,6 @@ function AdminDashboard() {
   const [modelsError, setModelsError] = useState("");
   const [modelActionId, setModelActionId] = useState(null);
   const [modelTestResults, setModelTestResults] = useState({});
-
 
   // ==========================================================
   // CONVERSATIONS STATE
@@ -434,6 +420,17 @@ function AdminDashboard() {
   });
 
   // ==========================================================
+  // ANALYTICS STATE
+  // ==========================================================
+  const [analyticsDays, setAnalyticsDays] = useState(30);
+  const [analyticsOverview, setAnalyticsOverview] = useState(null);
+  const [analyticsActivity, setAnalyticsActivity] = useState([]);
+  const [analyticsModels, setAnalyticsModels] = useState([]);
+  const [analyticsUsers, setAnalyticsUsers] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState("");
+
+  // ==========================================================
   // CURRENT MENU
   // ==========================================================
 
@@ -446,8 +443,6 @@ function AdminDashboard() {
       menuItems[0]
     );
   }, [activeSection]);
-
-
 
   // ==========================================================
   // AUTHENTICATED ADMIN REQUEST
@@ -521,7 +516,6 @@ function AdminDashboard() {
         return;
       }
 
-
       if (manualRefresh) {
         setRefreshing(true);
       } else {
@@ -529,7 +523,6 @@ function AdminDashboard() {
       }
 
       setError("");
-
 
       try {
 
@@ -548,7 +541,6 @@ function AdminDashboard() {
           }
         );
 
-
         // ====================================================
         // SESSION EXPIRED
         // ====================================================
@@ -564,7 +556,6 @@ function AdminDashboard() {
           return;
         }
 
-
         // ====================================================
         // NOT ADMIN
         // ====================================================
@@ -577,7 +568,6 @@ function AdminDashboard() {
 
           return;
         }
-
 
         // ====================================================
         // OTHER HTTP ERROR
@@ -601,13 +591,11 @@ function AdminDashboard() {
             // Ignore JSON parsing error.
           }
 
-
           throw new Error(
             detail ||
             `Admin API returned ${response.status}.`
           );
         }
-
 
         // ====================================================
         // RESPONSE
@@ -616,14 +604,12 @@ function AdminDashboard() {
         const data =
           await response.json();
 
-
         // ====================================================
         // STATS
         // ====================================================
 
         const incomingStats =
           data?.stats || {};
-
 
         setStats({
           users:
@@ -653,7 +639,6 @@ function AdminDashboard() {
             0,
         });
 
-
         // ====================================================
         // SERVICES
         // ====================================================
@@ -663,12 +648,10 @@ function AdminDashboard() {
           data?.health ||
           {};
 
-
         setServices((previous) => ({
           ...previous,
           ...incomingServices,
         }));
-
 
         // ====================================================
         // ADMIN PROFILE
@@ -679,7 +662,6 @@ function AdminDashboard() {
             data.admin
           );
         }
-
 
         // ====================================================
         // GENERATED TIME
@@ -716,7 +698,6 @@ function AdminDashboard() {
     []
   );
 
-
   // ==========================================================
   // INITIAL LOAD
   // ==========================================================
@@ -726,7 +707,6 @@ function AdminDashboard() {
     loadAdminOverview();
 
   }, [loadAdminOverview]);
-
 
   // ==========================================================
   // LOGOUT
@@ -740,7 +720,6 @@ function AdminDashboard() {
       "/login"
     );
   };
-
 
   // ==========================================================
   // MENU
@@ -758,7 +737,6 @@ function AdminDashboard() {
       false
     );
   };
-
 
   // ==========================================================
   // STAT CARD
@@ -791,7 +769,6 @@ function AdminDashboard() {
 
           </div>
 
-
           <div className="admin-stat-icon">
 
             <Icon size={21} />
@@ -800,7 +777,6 @@ function AdminDashboard() {
 
         </div>
 
-
         <p className="admin-stat-description">
           {description}
         </p>
@@ -808,7 +784,6 @@ function AdminDashboard() {
       </article>
     );
   };
-
 
   // ==========================================================
   // HEALTH ROW
@@ -826,7 +801,6 @@ function AdminDashboard() {
         service?.available
       );
 
-
     return (
 
       <div className="admin-health-row">
@@ -838,7 +812,6 @@ function AdminDashboard() {
             <Icon size={16} />
 
           </div>
-
 
           <div>
 
@@ -853,7 +826,6 @@ function AdminDashboard() {
           </div>
 
         </div>
-
 
         <div
           className={
@@ -872,7 +844,6 @@ function AdminDashboard() {
       </div>
     );
   };
-
 
   // ==========================================================
   // OVERVIEW
@@ -908,7 +879,6 @@ function AdminDashboard() {
 
           </div>
 
-
           <button
             type="button"
             className="admin-refresh-button"
@@ -940,7 +910,6 @@ function AdminDashboard() {
 
         </section>
 
-
         {/* ===================================================
             ERROR
         =================================================== */}
@@ -963,7 +932,6 @@ function AdminDashboard() {
 
             </div>
 
-
             <button
               type="button"
               onClick={() =>
@@ -978,7 +946,6 @@ function AdminDashboard() {
           </div>
 
         )}
-
 
         {/* ===================================================
             LAST UPDATE
@@ -1008,7 +975,6 @@ function AdminDashboard() {
 
         )}
 
-
         {/* ===================================================
             MAIN STATISTICS
         =================================================== */}
@@ -1022,14 +988,12 @@ function AdminDashboard() {
             description="Registered accounts"
           />
 
-
           <StatCard
             title="Administrators"
             value={stats.admins}
             icon={UserCog}
             description="Admin accounts"
           />
-
 
           <StatCard
             title="AI Comparisons"
@@ -1038,14 +1002,12 @@ function AdminDashboard() {
             description="Multi-model comparisons"
           />
 
-
           <StatCard
             title="Individual Chats"
             value={stats.chats}
             icon={MessageSquare}
             description="Single-model conversations"
           />
-
 
           <StatCard
             title="Generated Images"
@@ -1054,7 +1016,6 @@ function AdminDashboard() {
             description="AI-generated images"
           />
 
-
           <StatCard
             title="Web Searches"
             value={stats.web_searches}
@@ -1062,14 +1023,12 @@ function AdminDashboard() {
             description="Web-grounded requests"
           />
 
-
           <StatCard
             title="Uploaded Files"
             value={stats.uploads}
             icon={Upload}
             description="User file uploads"
           />
-
 
           <StatCard
             title="History Records"
@@ -1080,13 +1039,11 @@ function AdminDashboard() {
 
         </section>
 
-
         {/* ===================================================
             SECOND ROW
         =================================================== */}
 
         <section className="admin-dashboard-grid">
-
 
           {/* =================================================
               ACTIVITY SUMMARY
@@ -1111,7 +1068,6 @@ function AdminDashboard() {
               <BarChart3 size={20} />
 
             </div>
-
 
             <div className="admin-activity-list">
 
@@ -1159,7 +1115,6 @@ function AdminDashboard() {
 
           </div>
 
-
           {/* =================================================
               SYSTEM HEALTH
           ================================================= */}
@@ -1183,7 +1138,6 @@ function AdminDashboard() {
               <Gauge size={20} />
 
             </div>
-
 
             <div className="admin-health-list">
 
@@ -1276,8 +1230,6 @@ function AdminDashboard() {
       </>
     );
   };
-
-
 
   // ==========================================================
   // USERS API
@@ -1685,7 +1637,6 @@ function AdminDashboard() {
     </section>
   );
 
-
   // ==========================================================
   // AI MODELS API + MODULE
   // ==========================================================
@@ -1838,7 +1789,6 @@ function AdminDashboard() {
       </div>
     </section>
   );
-
 
   // ==========================================================
   // CONVERSATIONS API + MODULE
@@ -2037,7 +1987,6 @@ function AdminDashboard() {
       </div>}
     </section>
   );
-
 
   // ==========================================================
   // IMAGES API + MODULE
@@ -2738,7 +2687,6 @@ function AdminDashboard() {
     </section>
   );
 
-
   // ==========================================================
   // WEB SEARCH API + MODULE
   // ==========================================================
@@ -3401,6 +3349,479 @@ function AdminDashboard() {
     );
   };
 
+  // ==========================================================
+  // ANALYTICS API + MODULE
+  // ==========================================================
+  const loadAnalytics = useCallback(
+    async (days = analyticsDays) => {
+      setAnalyticsLoading(true);
+      setAnalyticsError("");
+
+      try {
+        const query = `?days=${encodeURIComponent(days)}`;
+
+        const [overviewData, activityData, modelData, userData] =
+          await Promise.all([
+            adminRequest(`/admin/analytics/overview${query}`),
+            adminRequest(`/admin/analytics/activity${query}`),
+            adminRequest(`/admin/analytics/models${query}`),
+            adminRequest(`/admin/analytics/users${query}`),
+          ]);
+
+        setAnalyticsOverview(overviewData || null);
+        setAnalyticsActivity(
+          Array.isArray(activityData?.activity)
+            ? activityData.activity
+            : []
+        );
+        setAnalyticsModels(
+          Array.isArray(modelData?.models)
+            ? modelData.models
+            : []
+        );
+        setAnalyticsUsers(userData || null);
+      } catch (requestError) {
+        console.error("Unable to load analytics:", requestError);
+        setAnalyticsError(
+          requestError?.message || "Unable to load analytics."
+        );
+      } finally {
+        setAnalyticsLoading(false);
+      }
+    },
+    [adminRequest, analyticsDays]
+  );
+
+  useEffect(() => {
+    if (activeSection === "analytics") {
+      loadAnalytics(analyticsDays);
+    }
+  }, [activeSection, analyticsDays, loadAnalytics]);
+
+  const analyticsMaxActivity = useMemo(() => {
+    const values = analyticsActivity.flatMap((item) => [
+      Number(item?.interactions) || 0,
+      Number(item?.generated_images) || 0,
+      Number(item?.web_searches) || 0,
+      Number(item?.new_users) || 0,
+    ]);
+
+    return Math.max(1, ...values);
+  }, [analyticsActivity]);
+
+  const analyticsMaxModelRequests = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...analyticsModels.map(
+          (model) => Number(model?.requests) || 0
+        )
+      ),
+    [analyticsModels]
+  );
+
+  const renderAnalytics = () => {
+    const overview = analyticsOverview || {};
+    const usersData = analyticsUsers || {};
+    const userTotals = usersData?.totals || {};
+    const providers = Array.isArray(
+      usersData?.authentication_providers
+    )
+      ? usersData.authentication_providers
+      : [];
+    const roles = Array.isArray(usersData?.roles)
+      ? usersData.roles
+      : [];
+    const mostUsedModel = overview?.most_used_model;
+    const period = overview?.period || {};
+
+    return (
+      <section className="admin-analytics-page">
+        <div className="admin-users-heading">
+          <div>
+            <span className="admin-eyebrow">
+              SYSTEM ANALYTICS
+            </span>
+            <h1>Analytics</h1>
+            <p>
+              Monitor usage, response performance, model activity
+              and user growth across the platform.
+            </p>
+          </div>
+
+          <div className="admin-analytics-actions">
+            <select
+              value={analyticsDays}
+              onChange={(event) =>
+                setAnalyticsDays(Number(event.target.value))
+              }
+              disabled={analyticsLoading}
+              aria-label="Analytics period"
+            >
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+              <option value={365}>Last 365 days</option>
+            </select>
+
+            <button
+              type="button"
+              className="admin-refresh-button"
+              disabled={analyticsLoading}
+              onClick={() => loadAnalytics(analyticsDays)}
+            >
+              <RefreshCw
+                size={17}
+                className={analyticsLoading ? "admin-spin" : ""}
+              />
+              {analyticsLoading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+        </div>
+
+        {analyticsError && (
+          <div className="admin-error">
+            <ShieldCheck size={20} />
+            <div>
+              <strong>Analytics API</strong>
+              <span>{analyticsError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadAnalytics(analyticsDays)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="admin-analytics-period">
+          <Activity size={14} />
+          <span>
+            {period?.from && period?.to
+              ? `${new Date(period.from).toLocaleDateString()} – ${new Date(
+                  period.to
+                ).toLocaleDateString()}`
+              : `Last ${analyticsDays} days`}
+          </span>
+        </div>
+
+        <div className="admin-analytics-stat-grid">
+          <article className="admin-analytics-stat-card">
+            <Users size={20} />
+            <span>Total Users</span>
+            <strong>
+              {analyticsLoading && !analyticsOverview
+                ? "—"
+                : formatNumber(
+                    overview?.users?.total ?? userTotals?.users ?? 0
+                  )}
+            </strong>
+            <small>
+              {formatNumber(overview?.users?.new ?? 0)} new in period
+            </small>
+          </article>
+
+          <article className="admin-analytics-stat-card">
+            <MessageSquare size={20} />
+            <span>Interactions</span>
+            <strong>
+              {formatNumber(overview?.activity?.interactions ?? 0)}
+            </strong>
+            <small>
+              {formatNumber(overview?.activity?.comparisons ?? 0)} comparisons
+            </small>
+          </article>
+
+          <article className="admin-analytics-stat-card">
+            <ShieldCheck size={20} />
+            <span>Success Rate</span>
+            <strong>
+              {Number(overview?.responses?.success_rate || 0).toFixed(1)}%
+            </strong>
+            <small>
+              {formatNumber(overview?.responses?.successful ?? 0)} successful
+            </small>
+          </article>
+
+          <article className="admin-analytics-stat-card">
+            <Gauge size={20} />
+            <span>Avg. Response</span>
+            <strong>
+              {Number(
+                overview?.responses?.average_response_time || 0
+              ).toFixed(2)}s
+            </strong>
+            <small>
+              {formatNumber(overview?.responses?.total ?? 0)} model responses
+            </small>
+          </article>
+
+          <article className="admin-analytics-stat-card">
+            <Search size={20} />
+            <span>Web Searches</span>
+            <strong>
+              {formatNumber(overview?.activity?.web_searches ?? 0)}
+            </strong>
+            <small>Web-grounded interactions</small>
+          </article>
+
+          <article className="admin-analytics-stat-card">
+            <Image size={20} />
+            <span>Generated Images</span>
+            <strong>
+              {formatNumber(overview?.activity?.generated_images ?? 0)}
+            </strong>
+            <small>Images generated in period</small>
+          </article>
+        </div>
+
+        <div className="admin-analytics-grid">
+          <article className="admin-panel admin-analytics-wide">
+            <div className="admin-panel-header">
+              <div>
+                <h2>Daily Activity</h2>
+                <p>
+                  Interactions, images, searches and new users
+                </p>
+              </div>
+              <BarChart3 size={20} />
+            </div>
+
+            {analyticsLoading && analyticsActivity.length === 0 ? (
+              <div className="admin-analytics-empty">
+                <RefreshCw size={20} className="admin-spin" />
+                Loading activity...
+              </div>
+            ) : analyticsActivity.length === 0 ? (
+              <div className="admin-analytics-empty">
+                No activity data for this period.
+              </div>
+            ) : (
+              <>
+                <div className="admin-analytics-legend">
+                  <span><i className="legend-interactions" />Interactions</span>
+                  <span><i className="legend-images" />Images</span>
+                  <span><i className="legend-searches" />Searches</span>
+                  <span><i className="legend-users" />New users</span>
+                </div>
+
+                <div className="admin-analytics-chart">
+                  {analyticsActivity.map((item) => (
+                    <div
+                      className="admin-analytics-day"
+                      key={item.date}
+                      title={`${item.date}: ${item.interactions || 0} interactions`}
+                    >
+                      <div className="admin-analytics-bars">
+                        <span
+                          className="bar-interactions"
+                          style={{
+                            height: `${Math.max(
+                              2,
+                              ((Number(item.interactions) || 0) /
+                                analyticsMaxActivity) *
+                                100
+                            )}%`,
+                          }}
+                        />
+                        <span
+                          className="bar-images"
+                          style={{
+                            height: `${Math.max(
+                              2,
+                              ((Number(item.generated_images) || 0) /
+                                analyticsMaxActivity) *
+                                100
+                            )}%`,
+                          }}
+                        />
+                        <span
+                          className="bar-searches"
+                          style={{
+                            height: `${Math.max(
+                              2,
+                              ((Number(item.web_searches) || 0) /
+                                analyticsMaxActivity) *
+                                100
+                            )}%`,
+                          }}
+                        />
+                        <span
+                          className="bar-users"
+                          style={{
+                            height: `${Math.max(
+                              2,
+                              ((Number(item.new_users) || 0) /
+                                analyticsMaxActivity) *
+                                100
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      <small>
+                        {new Date(`${item.date}T00:00:00`).toLocaleDateString(
+                          undefined,
+                          { month: "short", day: "numeric" }
+                        )}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </article>
+
+          <article className="admin-panel">
+            <div className="admin-panel-header">
+              <div>
+                <h2>Top Model</h2>
+                <p>Most-used AI model in this period</p>
+              </div>
+              <Bot size={20} />
+            </div>
+
+            <div className="admin-analytics-feature">
+              <div className="admin-model-icon">
+                <Bot size={24} />
+              </div>
+              <strong>
+                {mostUsedModel?.model || "No model activity"}
+              </strong>
+              <span>
+                {mostUsedModel?.model_id || "—"}
+              </span>
+              <div>
+                <b>{formatNumber(mostUsedModel?.requests ?? 0)}</b>
+                <small>requests</small>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div className="admin-analytics-grid">
+          <article className="admin-panel">
+            <div className="admin-panel-header">
+              <div>
+                <h2>Model Usage</h2>
+                <p>Requests and provider performance</p>
+              </div>
+              <Bot size={20} />
+            </div>
+
+            <div className="admin-analytics-model-list">
+              {analyticsModels.length === 0 ? (
+                <div className="admin-analytics-empty">
+                  No model usage data.
+                </div>
+              ) : (
+                analyticsModels.map((model, index) => {
+                  const successRate = model.requests
+                    ? (Number(model.successful || 0) /
+                        Number(model.requests)) *
+                      100
+                    : 0;
+
+                  return (
+                    <div
+                      className="admin-analytics-model-row"
+                      key={`${model.model_id || model.model}-${index}`}
+                    >
+                      <div className="admin-analytics-model-title">
+                        <div>
+                          <strong>{model.model || "Unknown model"}</strong>
+                          <span>{model.model_id || "—"}</span>
+                        </div>
+                        <b>{formatNumber(model.requests)}</b>
+                      </div>
+
+                      <div className="admin-analytics-progress">
+                        <span
+                          style={{
+                            width: `${
+                              (Number(model.requests || 0) /
+                                analyticsMaxModelRequests) *
+                              100
+                            }%`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="admin-analytics-model-meta">
+                        <span>{successRate.toFixed(1)}% success</span>
+                        <span>
+                          {Number(
+                            model.average_response_time || 0
+                          ).toFixed(2)}s avg.
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </article>
+
+          <article className="admin-panel">
+            <div className="admin-panel-header">
+              <div>
+                <h2>User Accounts</h2>
+                <p>Account status and verification</p>
+              </div>
+              <Users size={20} />
+            </div>
+
+            <div className="admin-analytics-user-grid">
+              <div>
+                <strong>{formatNumber(userTotals.users ?? 0)}</strong>
+                <span>Total</span>
+              </div>
+              <div>
+                <strong>{formatNumber(userTotals.active ?? 0)}</strong>
+                <span>Active</span>
+              </div>
+              <div>
+                <strong>{formatNumber(userTotals.disabled ?? 0)}</strong>
+                <span>Disabled</span>
+              </div>
+              <div>
+                <strong>{formatNumber(userTotals.verified ?? 0)}</strong>
+                <span>Verified</span>
+              </div>
+            </div>
+
+            <div className="admin-analytics-breakdown">
+              <h3>Authentication Providers</h3>
+              {providers.length === 0 ? (
+                <span className="admin-muted">No provider data.</span>
+              ) : (
+                providers.map((item) => (
+                  <div key={item.provider}>
+                    <span>{item.provider || "local"}</span>
+                    <strong>{formatNumber(item.count)}</strong>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="admin-analytics-breakdown">
+              <h3>Roles</h3>
+              {roles.length === 0 ? (
+                <span className="admin-muted">No role data.</span>
+              ) : (
+                roles.map((item) => (
+                  <div key={item.role}>
+                    <span>{item.role || "user"}</span>
+                    <strong>{formatNumber(item.count)}</strong>
+                  </div>
+                ))
+              )}
+            </div>
+          </article>
+        </div>
+      </section>
+    );
+  };
 
   // ==========================================================
   // MODULE PLACEHOLDER
@@ -3410,7 +3831,6 @@ function AdminDashboard() {
 
     const Icon =
       currentMenu.icon;
-
 
     return (
 
@@ -3422,11 +3842,9 @@ function AdminDashboard() {
 
         </div>
 
-
         <h1>
           {currentMenu.label}
         </h1>
-
 
         <p>
           The {currentMenu.label} admin
@@ -3434,7 +3852,6 @@ function AdminDashboard() {
           backend in the next development
           step.
         </p>
-
 
         <button
           type="button"
@@ -3451,7 +3868,6 @@ function AdminDashboard() {
     );
   };
 
-
   // ==========================================================
   // PAGE
   // ==========================================================
@@ -3459,7 +3875,6 @@ function AdminDashboard() {
   return (
 
     <div className="admin-app">
-
 
       {/* =====================================================
           MOBILE OVERLAY
@@ -3477,7 +3892,6 @@ function AdminDashboard() {
         />
 
       )}
-
 
       {/* =====================================================
           SIDEBAR
@@ -3507,7 +3921,6 @@ function AdminDashboard() {
 
             </div>
 
-
             {!sidebarCollapsed && (
 
               <div>
@@ -3526,7 +3939,6 @@ function AdminDashboard() {
 
           </div>
 
-
           <button
             type="button"
             className="admin-mobile-close"
@@ -3542,7 +3954,6 @@ function AdminDashboard() {
 
         </div>
 
-
         {/* NAVIGATION */}
 
         <nav className="admin-navigation">
@@ -3552,7 +3963,6 @@ function AdminDashboard() {
 
               const Icon =
                 item.icon;
-
 
               return (
 
@@ -3579,7 +3989,6 @@ function AdminDashboard() {
 
                   <Icon size={19} />
 
-
                   {!sidebarCollapsed && (
 
                     <span>
@@ -3595,7 +4004,6 @@ function AdminDashboard() {
           )}
 
         </nav>
-
 
         {/* SIDEBAR FOOTER */}
 
@@ -3616,7 +4024,6 @@ function AdminDashboard() {
             )}
 
           </button>
-
 
           <button
             type="button"
@@ -3657,7 +4064,6 @@ function AdminDashboard() {
 
       </aside>
 
-
       {/* =====================================================
           MAIN
       ===================================================== */}
@@ -3669,7 +4075,6 @@ function AdminDashboard() {
             : "admin-main"
         }
       >
-
 
         {/* ===================================================
             TOP BAR
@@ -3692,7 +4097,6 @@ function AdminDashboard() {
 
             </button>
 
-
             <div>
 
               <h2>
@@ -3707,7 +4111,6 @@ function AdminDashboard() {
 
           </div>
 
-
           <div className="admin-profile">
 
             <div className="admin-avatar">
@@ -3721,7 +4124,6 @@ function AdminDashboard() {
                 .toUpperCase()}
 
             </div>
-
 
             <div className="admin-profile-text">
 
@@ -3741,7 +4143,6 @@ function AdminDashboard() {
 
         </header>
 
-
         {/* ===================================================
             CONTENT
         =================================================== */}
@@ -3760,12 +4161,13 @@ function AdminDashboard() {
                       ? renderImages()
                       : activeSection === "search"
                         ? renderWebSearch()
-                        : renderModulePlaceholder()}
+                        : activeSection === "analytics"
+                          ? renderAnalytics()
+                          : renderModulePlaceholder()}
 
         </div>
 
       </main>
-
 
       {/* =====================================================
           STYLES
@@ -3776,7 +4178,6 @@ function AdminDashboard() {
         * {
           box-sizing: border-box;
         }
-
 
         .admin-app {
           height: 100vh;
@@ -3796,11 +4197,9 @@ function AdminDashboard() {
             sans-serif;
         }
 
-
         .admin-app button {
           font: inherit;
         }
-
 
         /* ==================================================
            SIDEBAR
@@ -3830,11 +4229,9 @@ function AdminDashboard() {
             transform 180ms ease;
         }
 
-
         .admin-sidebar-collapsed {
           width: 76px;
         }
-
 
         .admin-sidebar-header {
           min-height: 72px;
@@ -3858,7 +4255,6 @@ function AdminDashboard() {
             );
         }
 
-
         .admin-logo {
           display: flex;
           align-items: center;
@@ -3867,7 +4263,6 @@ function AdminDashboard() {
 
           min-width: 0;
         }
-
 
         .admin-logo-icon {
           width: 38px;
@@ -3883,7 +4278,6 @@ function AdminDashboard() {
           background: #2563eb;
         }
 
-
         .admin-logo strong,
         .admin-logo span {
           display: block;
@@ -3891,11 +4285,9 @@ function AdminDashboard() {
           white-space: nowrap;
         }
 
-
         .admin-logo strong {
           font-size: 14px;
         }
-
 
         .admin-logo span {
           margin-top: 2px;
@@ -3904,7 +4296,6 @@ function AdminDashboard() {
 
           font-size: 11px;
         }
-
 
         .admin-navigation {
           flex: 1;
@@ -3915,7 +4306,6 @@ function AdminDashboard() {
 
           overflow-y: auto;
         }
-
 
         .admin-nav-item {
           width: 100%;
@@ -3945,7 +4335,6 @@ function AdminDashboard() {
           text-align: left;
         }
 
-
         .admin-nav-item:hover {
           background:
             rgba(
@@ -3958,13 +4347,11 @@ function AdminDashboard() {
           color: #ffffff;
         }
 
-
         .admin-nav-item.active {
           background: #2563eb;
 
           color: #ffffff;
         }
-
 
         .admin-sidebar-collapsed
         .admin-nav-item {
@@ -3972,7 +4359,6 @@ function AdminDashboard() {
 
           padding: 0;
         }
-
 
         .admin-sidebar-footer {
           padding: 10px;
@@ -3987,11 +4373,9 @@ function AdminDashboard() {
             );
         }
 
-
         .admin-logout {
           color: #fca5a5;
         }
-
 
         .admin-collapse-button {
           width: 100%;
@@ -4022,7 +4406,6 @@ function AdminDashboard() {
           cursor: pointer;
         }
 
-
         .admin-mobile-close {
           display: none;
 
@@ -4034,7 +4417,6 @@ function AdminDashboard() {
 
           cursor: pointer;
         }
-
 
         /* ==================================================
            MAIN
@@ -4056,11 +4438,9 @@ function AdminDashboard() {
             ease;
         }
 
-
         .admin-main-expanded {
           margin-left: 76px;
         }
-
 
         /* ==================================================
            TOP BAR
@@ -4100,7 +4480,6 @@ function AdminDashboard() {
             #e5e7eb;
         }
 
-
         .admin-topbar-left {
           display: flex;
           align-items: center;
@@ -4108,13 +4487,11 @@ function AdminDashboard() {
           gap: 12px;
         }
 
-
         .admin-topbar h2 {
           margin: 0;
 
           font-size: 16px;
         }
-
 
         .admin-topbar-left span {
           display: block;
@@ -4125,7 +4502,6 @@ function AdminDashboard() {
 
           font-size: 11px;
         }
-
 
         .admin-menu-button {
           display: none;
@@ -4144,14 +4520,12 @@ function AdminDashboard() {
           cursor: pointer;
         }
 
-
         .admin-profile {
           display: flex;
           align-items: center;
 
           gap: 9px;
         }
-
 
         .admin-avatar {
           width: 36px;
@@ -4170,12 +4544,10 @@ function AdminDashboard() {
           font-weight: 700;
         }
 
-
         .admin-profile-text strong,
         .admin-profile-text span {
           display: block;
         }
-
 
         .admin-profile-text strong {
           max-width: 180px;
@@ -4189,7 +4561,6 @@ function AdminDashboard() {
 
           font-size: 12px;
         }
-
 
         .admin-profile-text span {
           max-width: 200px;
@@ -4207,7 +4578,6 @@ function AdminDashboard() {
 
           font-size: 10px;
         }
-
 
         /* ==================================================
            CONTENT
@@ -4227,7 +4597,6 @@ function AdminDashboard() {
           overflow-x: hidden;
         }
 
-
         /* ==================================================
            WELCOME
         ================================================== */
@@ -4243,7 +4612,6 @@ function AdminDashboard() {
           margin-bottom: 20px;
         }
 
-
         .admin-eyebrow {
           color: #2563eb;
 
@@ -4254,7 +4622,6 @@ function AdminDashboard() {
             0.11em;
         }
 
-
         .admin-welcome h1 {
           margin:
             7px
@@ -4264,7 +4631,6 @@ function AdminDashboard() {
           font-size: 27px;
         }
 
-
         .admin-welcome p {
           margin: 0;
 
@@ -4272,7 +4638,6 @@ function AdminDashboard() {
 
           font-size: 13px;
         }
-
 
         .admin-refresh-button {
           height: 40px;
@@ -4299,18 +4664,15 @@ function AdminDashboard() {
           cursor: pointer;
         }
 
-
         .admin-refresh-button:hover {
           background: #f9fafb;
         }
-
 
         .admin-refresh-button:disabled {
           opacity: 0.6;
 
           cursor: wait;
         }
-
 
         .admin-spin {
           animation:
@@ -4320,14 +4682,12 @@ function AdminDashboard() {
             infinite;
         }
 
-
         @keyframes adminSpin {
           to {
             transform:
               rotate(360deg);
           }
         }
-
 
         /* ==================================================
            ERROR
@@ -4356,29 +4716,24 @@ function AdminDashboard() {
           color: #991b1b;
         }
 
-
         .admin-error > div {
           flex: 1;
         }
-
 
         .admin-error strong,
         .admin-error span {
           display: block;
         }
 
-
         .admin-error strong {
           font-size: 12px;
         }
-
 
         .admin-error span {
           margin-top: 2px;
 
           font-size: 11px;
         }
-
 
         .admin-error button {
           padding:
@@ -4394,7 +4749,6 @@ function AdminDashboard() {
 
           cursor: pointer;
         }
-
 
         /* ==================================================
            LAST UPDATED
@@ -4413,13 +4767,11 @@ function AdminDashboard() {
           font-size: 10px;
         }
 
-
         .admin-server-time {
           margin-left: 8px;
 
           color: #9ca3af;
         }
-
 
         /* ==================================================
            STATISTICS
@@ -4442,7 +4794,6 @@ function AdminDashboard() {
           margin-bottom: 20px;
         }
 
-
         .admin-stat-card,
         .admin-panel {
           border:
@@ -4454,11 +4805,9 @@ function AdminDashboard() {
           background: #ffffff;
         }
 
-
         .admin-stat-card {
           padding: 17px;
         }
-
 
         .admin-stat-top {
           display: flex;
@@ -4469,7 +4818,6 @@ function AdminDashboard() {
 
           gap: 10px;
         }
-
 
         .admin-stat-label {
           margin:
@@ -4483,13 +4831,11 @@ function AdminDashboard() {
           font-weight: 600;
         }
 
-
         .admin-stat-card h3 {
           margin: 0;
 
           font-size: 24px;
         }
-
 
         .admin-stat-icon {
           width: 38px;
@@ -4507,7 +4853,6 @@ function AdminDashboard() {
           color: #2563eb;
         }
 
-
         .admin-stat-description {
           margin:
             13px
@@ -4518,7 +4863,6 @@ function AdminDashboard() {
 
           font-size: 10px;
         }
-
 
         /* ==================================================
            DASHBOARD PANELS
@@ -4540,11 +4884,9 @@ function AdminDashboard() {
           gap: 18px;
         }
 
-
         .admin-panel {
           padding: 19px;
         }
-
 
         .admin-panel-header {
           display: flex;
@@ -4559,13 +4901,11 @@ function AdminDashboard() {
             #eef0f3;
         }
 
-
         .admin-panel-header h2 {
           margin: 0;
 
           font-size: 14px;
         }
-
 
         .admin-panel-header p {
           margin:
@@ -4578,7 +4918,6 @@ function AdminDashboard() {
           font-size: 10px;
         }
 
-
         /* ==================================================
            ACTIVITY BARS
         ================================================== */
@@ -4587,13 +4926,11 @@ function AdminDashboard() {
           padding-top: 10px;
         }
 
-
         .admin-activity-row {
           padding:
             12px
             2px;
         }
-
 
         .admin-activity-info {
           display: flex;
@@ -4604,7 +4941,6 @@ function AdminDashboard() {
           margin-bottom: 7px;
         }
 
-
         .admin-activity-info span {
           color: #4b5563;
 
@@ -4612,13 +4948,11 @@ function AdminDashboard() {
           font-weight: 600;
         }
 
-
         .admin-activity-info strong {
           color: #111827;
 
           font-size: 11px;
         }
-
 
         .admin-activity-track {
           width: 100%;
@@ -4630,7 +4964,6 @@ function AdminDashboard() {
 
           background: #eef2f7;
         }
-
 
         .admin-activity-fill {
           height: 100%;
@@ -4647,7 +4980,6 @@ function AdminDashboard() {
             ease;
         }
 
-
         /* ==================================================
            HEALTH
         ================================================== */
@@ -4655,7 +4987,6 @@ function AdminDashboard() {
         .admin-health-list {
           padding-top: 6px;
         }
-
 
         .admin-health-row {
           padding:
@@ -4674,11 +5005,9 @@ function AdminDashboard() {
             #f0f1f3;
         }
 
-
         .admin-health-row:last-child {
           border-bottom: 0;
         }
-
 
         .admin-health-name {
           display: flex;
@@ -4686,7 +5015,6 @@ function AdminDashboard() {
 
           gap: 9px;
         }
-
 
         .admin-health-icon {
           width: 31px;
@@ -4702,17 +5030,14 @@ function AdminDashboard() {
           color: #4b5563;
         }
 
-
         .admin-health-name strong,
         .admin-health-name span {
           display: block;
         }
 
-
         .admin-health-name strong {
           font-size: 11px;
         }
-
 
         .admin-health-name span {
           margin-top: 3px;
@@ -4721,7 +5046,6 @@ function AdminDashboard() {
 
           font-size: 9px;
         }
-
 
         .admin-status {
           display: flex;
@@ -4733,7 +5057,6 @@ function AdminDashboard() {
           font-weight: 700;
         }
 
-
         .admin-status-dot {
           width: 7px;
           height: 7px;
@@ -4743,34 +5066,27 @@ function AdminDashboard() {
           background: #9ca3af;
         }
 
-
         .admin-status-online {
           color: #15803d;
         }
-
 
         .admin-status-online
         .admin-status-dot {
           background: #22c55e;
         }
 
-
         .admin-status-offline {
           color: #b91c1c;
         }
-
 
         .admin-status-offline
         .admin-status-dot {
           background: #ef4444;
         }
 
-
         .admin-status-checking {
           color: #6b7280;
         }
-
-
 
         /* ==================================================
            USERS MANAGEMENT
@@ -5055,7 +5371,6 @@ function AdminDashboard() {
         @media (max-width: 900px) { .admin-model-grid { grid-template-columns: 1fr; } }
         @media (max-width: 600px) { .admin-model-summary { grid-template-columns: 1fr; } .admin-model-actions { flex-direction: column; } }
 
-
         /* ==================================================
            CONVERSATIONS
         ================================================== */
@@ -5126,7 +5441,6 @@ function AdminDashboard() {
           text-align: center;
         }
 
-
         .admin-module-icon {
           width: 66px;
           height: 66px;
@@ -5141,7 +5455,6 @@ function AdminDashboard() {
           color: #2563eb;
         }
 
-
         .admin-module-placeholder h1 {
           margin:
             16px
@@ -5150,7 +5463,6 @@ function AdminDashboard() {
 
           font-size: 22px;
         }
-
 
         .admin-module-placeholder p {
           max-width: 430px;
@@ -5163,7 +5475,6 @@ function AdminDashboard() {
 
           line-height: 1.6;
         }
-
 
         .admin-module-placeholder button {
           margin-top: 18px;
@@ -5182,11 +5493,9 @@ function AdminDashboard() {
           cursor: pointer;
         }
 
-
         .admin-mobile-overlay {
           display: none;
         }
-
 
         /* ==================================================
            RESPONSIVE
@@ -5208,7 +5517,6 @@ function AdminDashboard() {
           }
 
         }
-
 
         @media (
           max-width: 900px
@@ -5232,17 +5540,14 @@ function AdminDashboard() {
               translateX(-100%);
           }
 
-
           .admin-sidebar-mobile-open {
             transform:
               translateX(0);
           }
 
-
           .admin-sidebar-collapsed {
             width: 250px;
           }
-
 
           .admin-sidebar-collapsed
           .admin-nav-item {
@@ -5254,12 +5559,10 @@ function AdminDashboard() {
               13px;
           }
 
-
           .admin-main,
           .admin-main-expanded {
             margin-left: 0;
           }
-
 
           .admin-menu-button,
           .admin-mobile-close {
@@ -5267,11 +5570,9 @@ function AdminDashboard() {
             place-items: center;
           }
 
-
           .admin-collapse-button {
             display: none;
           }
-
 
           .admin-mobile-overlay {
             position: fixed;
@@ -5293,14 +5594,12 @@ function AdminDashboard() {
               );
           }
 
-
           .admin-dashboard-grid {
             grid-template-columns:
               1fr;
           }
 
         }
-
 
         @media (
           max-width: 700px
@@ -5312,18 +5611,15 @@ function AdminDashboard() {
               14px;
           }
 
-
           .admin-topbar {
             padding:
               0
               14px;
           }
 
-
           .admin-profile-text {
             display: none;
           }
-
 
           .admin-welcome {
             align-items:
@@ -5332,7 +5628,6 @@ function AdminDashboard() {
             flex-direction:
               column;
           }
-
 
           .admin-stats-grid {
             grid-template-columns:
@@ -5345,13 +5640,11 @@ function AdminDashboard() {
               );
           }
 
-
           .admin-server-time {
             display: none;
           }
 
         }
-
 
         @media (
           max-width: 480px
@@ -5362,7 +5655,6 @@ function AdminDashboard() {
               1fr;
           }
 
-
           .admin-topbar-left
           > div:last-child
           span {
@@ -5370,7 +5662,6 @@ function AdminDashboard() {
           }
 
         }
-
 
         /* ==================================================
            IMAGE MANAGEMENT
@@ -5684,7 +5975,6 @@ function AdminDashboard() {
             height: 210px;
           }
         }
-
 
         /* ==================================================
            WEB SEARCH
@@ -6129,12 +6419,380 @@ function AdminDashboard() {
           }
         }
 
+        /* =====================================================
+           ANALYTICS
+        ===================================================== */
+
+        .admin-analytics-page {
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
+        }
+
+        .admin-analytics-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .admin-analytics-actions select {
+          min-height: 42px;
+          padding: 0 38px 0 13px;
+          border: 1px solid #dbe3ef;
+          border-radius: 10px;
+          background: #fff;
+          color: #24324a;
+          font: inherit;
+          outline: none;
+        }
+
+        .admin-analytics-period {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          color: #64748b;
+          font-size: 13px;
+        }
+
+        .admin-analytics-stat-grid {
+          display: grid;
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        .admin-analytics-stat-card {
+          min-width: 0;
+          padding: 18px;
+          border: 1px solid #e5eaf2;
+          border-radius: 14px;
+          background: #fff;
+          box-shadow: 0 5px 18px rgba(15, 23, 42, 0.04);
+        }
+
+        .admin-analytics-stat-card > svg {
+          margin-bottom: 15px;
+          color: #2563eb;
+        }
+
+        .admin-analytics-stat-card > span,
+        .admin-analytics-stat-card > small {
+          display: block;
+          color: #64748b;
+        }
+
+        .admin-analytics-stat-card > span {
+          margin-bottom: 6px;
+          font-size: 13px;
+          font-weight: 600;
+        }
+
+        .admin-analytics-stat-card > strong {
+          display: block;
+          margin-bottom: 5px;
+          color: #0f172a;
+          font-size: 25px;
+        }
+
+        .admin-analytics-stat-card > small {
+          font-size: 11px;
+          line-height: 1.45;
+        }
+
+        .admin-analytics-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1.65fr) minmax(300px, 0.85fr);
+          gap: 18px;
+        }
+
+        .admin-analytics-wide {
+          min-width: 0;
+        }
+
+        .admin-analytics-empty {
+          min-height: 150px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          color: #64748b;
+          text-align: center;
+        }
+
+        .admin-analytics-legend {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          margin: 4px 0 18px;
+          color: #64748b;
+          font-size: 12px;
+        }
+
+        .admin-analytics-legend span {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .admin-analytics-legend i {
+          width: 9px;
+          height: 9px;
+          border-radius: 3px;
+          background: #2563eb;
+        }
+
+        .admin-analytics-legend .legend-images {
+          background: #7c3aed;
+        }
+
+        .admin-analytics-legend .legend-searches {
+          background: #0891b2;
+        }
+
+        .admin-analytics-legend .legend-users {
+          background: #16a34a;
+        }
+
+        .admin-analytics-chart {
+          min-height: 250px;
+          display: flex;
+          align-items: stretch;
+          gap: 6px;
+          overflow-x: auto;
+          padding: 10px 2px 2px;
+          border-bottom: 1px solid #e5eaf2;
+        }
+
+        .admin-analytics-day {
+          min-width: 26px;
+          flex: 1 0 26px;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-end;
+          gap: 7px;
+        }
+
+        .admin-analytics-bars {
+          height: 205px;
+          display: flex;
+          align-items: flex-end;
+          justify-content: center;
+          gap: 2px;
+        }
+
+        .admin-analytics-bars span {
+          width: 5px;
+          min-height: 2px;
+          border-radius: 4px 4px 0 0;
+          background: #2563eb;
+        }
+
+        .admin-analytics-bars .bar-images {
+          background: #7c3aed;
+        }
+
+        .admin-analytics-bars .bar-searches {
+          background: #0891b2;
+        }
+
+        .admin-analytics-bars .bar-users {
+          background: #16a34a;
+        }
+
+        .admin-analytics-day small {
+          min-height: 32px;
+          color: #94a3b8;
+          font-size: 9px;
+          text-align: center;
+          writing-mode: vertical-rl;
+          transform: rotate(180deg);
+        }
+
+        .admin-analytics-feature {
+          min-height: 250px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+        }
+
+        .admin-analytics-feature .admin-model-icon {
+          margin-bottom: 15px;
+        }
+
+        .admin-analytics-feature > strong {
+          color: #0f172a;
+          font-size: 20px;
+        }
+
+        .admin-analytics-feature > span {
+          margin-top: 5px;
+          color: #64748b;
+          font-size: 12px;
+        }
+
+        .admin-analytics-feature > div:last-child {
+          margin-top: 20px;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .admin-analytics-feature b {
+          color: #2563eb;
+          font-size: 28px;
+        }
+
+        .admin-analytics-feature small {
+          color: #64748b;
+        }
+
+        .admin-analytics-model-list {
+          display: flex;
+          flex-direction: column;
+          gap: 17px;
+        }
+
+        .admin-analytics-model-row {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .admin-analytics-model-title,
+        .admin-analytics-model-meta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+
+        .admin-analytics-model-title > div {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .admin-analytics-model-title strong {
+          overflow: hidden;
+          color: #0f172a;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .admin-analytics-model-title span,
+        .admin-analytics-model-meta {
+          color: #64748b;
+          font-size: 11px;
+        }
+
+        .admin-analytics-progress {
+          height: 7px;
+          overflow: hidden;
+          border-radius: 999px;
+          background: #eef2f7;
+        }
+
+        .admin-analytics-progress span {
+          display: block;
+          height: 100%;
+          border-radius: inherit;
+          background: #2563eb;
+        }
+
+        .admin-analytics-user-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .admin-analytics-user-grid > div {
+          padding: 14px;
+          border: 1px solid #e5eaf2;
+          border-radius: 11px;
+          background: #f8fafc;
+        }
+
+        .admin-analytics-user-grid strong,
+        .admin-analytics-user-grid span {
+          display: block;
+        }
+
+        .admin-analytics-user-grid strong {
+          color: #0f172a;
+          font-size: 20px;
+        }
+
+        .admin-analytics-user-grid span {
+          margin-top: 3px;
+          color: #64748b;
+          font-size: 12px;
+        }
+
+        .admin-analytics-breakdown {
+          margin-top: 20px;
+        }
+
+        .admin-analytics-breakdown h3 {
+          margin: 0 0 10px;
+          color: #334155;
+          font-size: 13px;
+        }
+
+        .admin-analytics-breakdown > div {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 8px 0;
+          border-bottom: 1px solid #eef2f7;
+          color: #475569;
+          font-size: 13px;
+          text-transform: capitalize;
+        }
+
+        @media (max-width: 1250px) {
+          .admin-analytics-stat-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 900px) {
+          .admin-analytics-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .admin-analytics-actions {
+            width: 100%;
+            align-items: stretch;
+          }
+        }
+
+        @media (max-width: 680px) {
+          .admin-analytics-stat-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .admin-analytics-actions {
+            flex-direction: column;
+          }
+
+          .admin-analytics-actions select,
+          .admin-analytics-actions .admin-refresh-button {
+            width: 100%;
+          }
+        }
+
+        @media (max-width: 430px) {
+          .admin-analytics-stat-grid,
+          .admin-analytics-user-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+
       `}</style>
 
     </div>
   );
 }
-
 
 // ============================================================
 // ACTIVITY BAR
@@ -6152,16 +6810,13 @@ function ActivityBar({
       Number(value) || 0
     );
 
-
   const numericTotal =
     Math.max(
       0,
       Number(total) || 0
     );
 
-
   let percentage = 0;
-
 
   if (numericTotal > 0) {
 
@@ -6178,7 +6833,6 @@ function ActivityBar({
       );
 
   }
-
 
   return (
 
@@ -6198,7 +6852,6 @@ function ActivityBar({
 
       </div>
 
-
       <div className="admin-activity-track">
 
         <div
@@ -6214,6 +6867,5 @@ function ActivityBar({
     </div>
   );
 }
-
 
 export default AdminDashboard;
