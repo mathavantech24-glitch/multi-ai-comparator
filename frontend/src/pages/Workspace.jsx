@@ -54,6 +54,14 @@ const MODEL_OPTIONS = [
     icon: "Q",
   },
 ];
+
+const WORKSPACE_LAYOUTS = [
+  { id: "default", name: "Default" },
+  { id: "compare", name: "Compare" },
+  { id: "grid", name: "Grid" },
+  { id: "focus", name: "Focus" },
+  { id: "compact", name: "Compact" },
+];
 // =========================================================
 // WORKSPACE
 // =========================================================
@@ -61,6 +69,19 @@ function Workspace() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
+  const [workspaceLayout, setWorkspaceLayout] = useState(() => {
+    const savedLayout = localStorage.getItem("workspace_layout");
+    return WORKSPACE_LAYOUTS.some((layout) => layout.id === savedLayout)
+      ? savedLayout
+      : "default";
+  });
+  const [showLayoutMenu, setShowLayoutMenu] = useState(false);
+
+  const changeWorkspaceLayout = (layoutId) => {
+    setWorkspaceLayout(layoutId);
+    localStorage.setItem("workspace_layout", layoutId);
+    setShowLayoutMenu(false);
+  };
   useEffect(() => {
     const onEscape = (event) => {
       if (event.key === "Escape") {
@@ -68,6 +89,7 @@ function Workspace() {
         setShowTools(false);
         setShowModels(false);
         setShowProfile(false);
+        setShowLayoutMenu(false);
       }
     };
     window.addEventListener("keydown", onEscape);
@@ -1652,7 +1674,38 @@ function Workspace() {
   // UI
   // =======================================================
   return (
-    <div className={`app-shell workspace-v2 ${sidebarOpen ? "sidebar-open" : ""}`}>
+    <div className={`app-shell workspace-v2 layout-${workspaceLayout} ${sidebarOpen ? "sidebar-open" : ""}`}>
+      <style>{`
+        .layout-switcher { position: relative; }
+        .layout-switcher-button { display:flex; align-items:center; gap:8px; min-height:38px; padding:0 12px; border:1px solid rgba(127,127,127,.22); border-radius:12px; background:var(--surface, #fff); color:inherit; cursor:pointer; font:inherit; font-size:13px; font-weight:650; }
+        .layout-switcher-button:hover { background:rgba(127,127,127,.07); }
+        .layout-switcher-menu { position:absolute; right:0; top:calc(100% + 8px); z-index:80; width:180px; padding:7px; border:1px solid rgba(127,127,127,.18); border-radius:14px; background:var(--surface, #fff); box-shadow:0 16px 44px rgba(0,0,0,.14); }
+        .layout-switcher-menu button { width:100%; display:flex; align-items:center; justify-content:space-between; border:0; border-radius:9px; background:transparent; color:inherit; padding:9px 10px; cursor:pointer; font:inherit; text-align:left; }
+        .layout-switcher-menu button:hover, .layout-switcher-menu button.active { background:rgba(127,127,127,.09); }
+        .layout-switcher-menu small { opacity:.58; }
+        .topbar-actions { display:flex; align-items:center; gap:8px; }
+
+        .layout-compare .other-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+        .layout-compare .model-result-card { margin:0; height:100%; }
+        .layout-grid .messages { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px; }
+        .layout-grid .message-row { min-width:0; margin:0; }
+        .layout-grid .user-row { grid-column:1 / -1; }
+        .layout-grid .messages > div[ref] { grid-column:1 / -1; }
+        .layout-focus .sidebar { display:none; }
+        .layout-focus .main-area { margin-left:0 !important; width:100% !important; }
+        .layout-focus .chat-area, .layout-focus .composer-wrapper { max-width:900px; margin-left:auto; margin-right:auto; width:100%; }
+        .layout-focus .mobile-nav-toggle { display:inline-flex; }
+        .layout-compact .message-row { margin-bottom:10px; }
+        .layout-compact .assistant-card, .layout-compact .best-card, .layout-compact .model-result-card { padding:14px !important; border-radius:12px !important; }
+        .layout-compact .response-text { font-size:14px; line-height:1.55; }
+        .layout-compact .composer { padding:8px !important; }
+        .layout-compact .welcome { padding-top:24px; }
+
+        @media (max-width: 900px) {
+          .layout-switcher-button .layout-label { display:none; }
+          .layout-grid .messages, .layout-compare .other-list { grid-template-columns:1fr; }
+        }
+      `}</style>
       {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
       {/* ===================================================
           SIDEBAR
@@ -1921,14 +1974,46 @@ function Workspace() {
             </p>
           </div>
           </div>
-          <button
-            className="share-button"
-            onClick={
-              shareConversation
-            }
-          >
-            <ArrowUpRight size={16} /> Share chat
-          </button>
+          <div className="topbar-actions">
+            <div className="layout-switcher">
+              <button
+                type="button"
+                className="layout-switcher-button"
+                aria-expanded={showLayoutMenu}
+                aria-haspopup="menu"
+                onClick={() => setShowLayoutMenu((value) => !value)}
+                title="Change workspace layout"
+              >
+                <Layers size={16} />
+                <span className="layout-label">
+                  {WORKSPACE_LAYOUTS.find((layout) => layout.id === workspaceLayout)?.name || "Default"}
+                </span>
+                <span aria-hidden="true">▾</span>
+              </button>
+              {showLayoutMenu && (
+                <div className="layout-switcher-menu" role="menu" aria-label="Workspace layout">
+                  {WORKSPACE_LAYOUTS.map((layout) => (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      key={layout.id}
+                      className={workspaceLayout === layout.id ? "active" : ""}
+                      onClick={() => changeWorkspaceLayout(layout.id)}
+                    >
+                      <span>{layout.name}</span>
+                      {workspaceLayout === layout.id && <small>✓</small>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button
+              className="share-button"
+              onClick={shareConversation}
+            >
+              <ArrowUpRight size={16} /> Share chat
+            </button>
+          </div>
         </header>
         {/* =================================================
             CHAT AREA
