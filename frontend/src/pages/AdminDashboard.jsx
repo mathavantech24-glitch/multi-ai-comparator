@@ -445,6 +445,28 @@ function AdminDashboard() {
   const [healthHistoryLimit, setHealthHistoryLimit] = useState(50);
 
   // ==========================================================
+  // REPORTS STATE
+  // ==========================================================
+  const [reportsDays, setReportsDays] = useState(30);
+  const [reportsType, setReportsType] = useState("summary");
+  const [reportsSummary, setReportsSummary] = useState(null);
+  const [savedReports, setSavedReports] = useState([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsGenerating, setReportsGenerating] = useState(false);
+  const [reportsError, setReportsError] = useState("");
+  const [reportsPage, setReportsPage] = useState(1);
+  const [reportsPagination, setReportsPagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    total_pages: 0,
+    has_previous: false,
+    has_next: false,
+  });
+  const [selectedReport, setSelectedReport] = useState(null);
+  const [reportActionId, setReportActionId] = useState(null);
+
+  // ==========================================================
   // CURRENT MENU
   // ==========================================================
 
@@ -545,6 +567,221 @@ function AdminDashboard() {
       loadSystemHealth();
     }
   }, [activeSection, loadSystemHealth]);
+
+  // ==========================================================
+  // REPORTS API
+  // ==========================================================
+  const loadReports = useCallback(async ({ page = 1 } = {}) => {
+    setReportsLoading(true);
+    setReportsError("");
+
+    try {
+      const [summaryData, listData] = await Promise.all([
+        adminRequest(`/admin/reports/summary?days=${reportsDays}`),
+        adminRequest(`/admin/reports?page=${page}&limit=20`),
+      ]);
+
+      setReportsSummary(summaryData?.report || null);
+      setSavedReports(
+        Array.isArray(listData?.reports) ? listData.reports : []
+      );
+
+      const pagination = listData?.pagination || {};
+      setReportsPagination({
+        page: pagination.page ?? page,
+        limit: pagination.limit ?? 20,
+        total: pagination.total ?? 0,
+        total_pages: pagination.total_pages ?? 0,
+        has_previous: Boolean(pagination.has_previous),
+        has_next: Boolean(pagination.has_next),
+      });
+      setReportsPage(page);
+    } catch (requestError) {
+      console.error("Unable to load reports:", requestError);
+      setReportsError(
+        requestError?.message || "Unable to load reports."
+      );
+    } finally {
+      setReportsLoading(false);
+    }
+  }, [adminRequest, reportsDays]);
+
+  useEffect(() => {
+    if (activeSection === "reports") {
+      loadReports({ page: 1 });
+    }
+  }, [activeSection, loadReports]);
+
+  const generateAdminReport = async () => {
+    setReportsGenerating(true);
+    setReportsError("");
+
+    try {
+      const data = await adminRequest("/admin/reports/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          report_type: reportsType,
+          days: reportsDays,
+        }),
+      });
+
+      setSelectedReport(data?.report || null);
+      await loadReports({ page: 1 });
+    } catch (requestError) {
+      setReportsError(
+        requestError?.message || "Unable to generate report."
+      );
+    } finally {
+      setReportsGenerating(false);
+    }
+  };
+
+  const openAdminReport = async (report) => {
+    if (!report?.id) return;
+
+    setReportActionId(report.id);
+    try {
+      const data = await adminRequest(`/admin/reports/${report.id}`);
+      setSelectedReport(data?.report || null);
+    } catch (requestError) {
+      window.alert(
+        requestError?.message || "Unable to load report."
+      );
+    } finally {
+      setReportActionId(null);
+    }
+  };
+
+  const deleteAdminReport = async (report) => {
+    if (!report?.id) return;
+    if (!window.confirm(`Delete "${report.title || "this report"}"?`)) return;
+
+    setReportActionId(report.id);
+    try {
+      await adminRequest(`/admin/reports/${report.id}`, {
+        method: "DELETE",
+      });
+      if (selectedReport?.id === report.id) {
+        setSelectedReport(null);
+      }
+      const nextPage =
+        savedReports.length === 1 && reportsPage > 1
+          ? reportsPage - 1
+          : reportsPage;
+      await loadReports({ page: nextPage });
+    } catch (requestError) {
+      window.alert(
+        requestError?.message || "Unable to delete report."
+      );
+    } finally {
+      setReportActionId(null);
+    }
+  };
+
+  const reportData = (report) =>
+    report?.data || report?.summary || {};
+
+  const downloadReportCSV = (report) => {
+    const data = reportData(report);
+    const rows = [["Section", "Metric", "Value"]];
+
+    Object.entries(data).forEach(([section, value]) => {
+      if (Array.isArray(value)) {
+        value.forEach((item, index) => {
+          if (item && typeof item === "object") {
+            Object.entries(item).forEach(([key, cell]) => {
+              rows.push([
+                `${section} ${index + 1}`,
+                key,
+                typeof cell === "object" ? JSON.stringify(cell) : cell,
+              ]);
+            });
+          } else {
+            rows.push([section, index + 1, value]);
+          }
+        });
+      } else if (value && typeof value === "object") {
+        Object.entries(value).forEach(([key, cell]) => {
+          rows.push([
+            section,
+            key,
+            typeof cell === "object" ? JSON.stringify(cell) : cell,
+          ]);
+        });
+      } else {
+        rows.push([section, "value", value]);
+      }
+    });
+
+    const csv = rows
+      .map((row) =>
+        row
+          .map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+
+    const blob = new Blob([csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${(report?.title || "admin-report")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const printReportPDF = (report) => {
+    const data = reportData(report);
+    const popup = window.open("", "_blank", "width=900,height=700");
+    if (!popup) {
+      window.alert("Allow pop-ups to export the report as PDF.");
+      return;
+    }
+
+    const escapeHtml = (value) =>
+      String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const sections = Object.entries(data)
+      .map(([section, value]) => {
+        const body =
+          value && typeof value === "object"
+            ? `<pre>${escapeHtml(JSON.stringify(value, null, 2))}</pre>`
+            : `<p>${escapeHtml(value)}</p>`;
+        return `<section><h2>${escapeHtml(section.replace(/_/g, " "))}</h2>${body}</section>`;
+      })
+      .join("");
+
+    popup.document.write(`<!doctype html>
+<html>
+<head>
+<title>${escapeHtml(report?.title || "Admin Report")}</title>
+<style>
+body{font-family:Arial,sans-serif;margin:36px;color:#111827}
+h1{margin-bottom:4px}h2{text-transform:capitalize;border-bottom:1px solid #e5e7eb;padding-bottom:8px}
+.meta{color:#6b7280;margin-bottom:28px}section{margin:24px 0}
+pre{white-space:pre-wrap;background:#f8fafc;padding:16px;border:1px solid #e5e7eb;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>${escapeHtml(report?.title || "Admin Report")}</h1>
+<div class="meta">${escapeHtml(report?.report_type || "summary")} · ${escapeHtml(report?.days || reportsDays)} days</div>
+${sections}
+</body>
+</html>`);
+    popup.document.close();
+    popup.focus();
+    setTimeout(() => popup.print(), 250);
+  };
 
   // ==========================================================
   // LOAD ADMIN OVERVIEW
@@ -4383,6 +4620,358 @@ function AdminDashboard() {
   // MODULE PLACEHOLDER
   // ==========================================================
 
+  // ==========================================================
+  // REPORTS MODULE
+  // ==========================================================
+  const renderReports = () => {
+    const summary = reportsSummary?.data || {};
+    const usersData = summary?.users || {};
+    const activityData = summary?.activity || {};
+    const responsesData = summary?.responses || {};
+    const healthData = summary?.system_health || {};
+
+    const reportTypes = [
+      ["summary", "Summary"],
+      ["users", "Users"],
+      ["activity", "Activity"],
+      ["models", "AI Models"],
+      ["conversations", "Conversations"],
+      ["web_search", "Web Search"],
+      ["images", "Images"],
+      ["system_health", "System Health"],
+    ];
+
+    const preview = selectedReport
+      ? reportData(selectedReport)
+      : null;
+
+    return (
+      <section className="admin-reports-page">
+        <div className="admin-users-heading">
+          <div>
+            <span className="admin-eyebrow">ADMIN REPORTING</span>
+            <h1>Reports</h1>
+            <p>
+              Generate, review and export administrative reports across
+              users, AI activity, searches, images and system health.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="admin-refresh-button"
+            disabled={reportsLoading}
+            onClick={() => loadReports({ page: reportsPage })}
+          >
+            <RefreshCw
+              size={17}
+              className={reportsLoading ? "admin-spin" : ""}
+            />
+            {reportsLoading ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
+
+        <div className="admin-report-controls">
+          <div>
+            <label>Report type</label>
+            <select
+              value={reportsType}
+              onChange={(event) => setReportsType(event.target.value)}
+            >
+              {reportTypes.map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label>Period</label>
+            <select
+              value={reportsDays}
+              onChange={(event) =>
+                setReportsDays(Number(event.target.value))
+              }
+            >
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+              <option value={365}>Last 365 days</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="admin-report-generate"
+            disabled={reportsGenerating}
+            onClick={generateAdminReport}
+          >
+            {reportsGenerating ? (
+              <RefreshCw size={17} className="admin-spin" />
+            ) : (
+              <FileText size={17} />
+            )}
+            {reportsGenerating ? "Generating..." : "Generate Report"}
+          </button>
+        </div>
+
+        {reportsError && (
+          <div className="admin-error">
+            <ShieldCheck size={20} />
+            <div>
+              <strong>Reports API</strong>
+              <span>{reportsError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadReports({ page: reportsPage })}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="admin-report-summary-grid">
+          <article>
+            <Users size={19} />
+            <span>Total Users</span>
+            <strong>{formatNumber(usersData.total)}</strong>
+            <small>{formatNumber(usersData.new_in_period)} new in period</small>
+          </article>
+          <article>
+            <MessageSquare size={19} />
+            <span>Interactions</span>
+            <strong>{formatNumber(activityData.interactions)}</strong>
+            <small>{formatNumber(activityData.comparisons)} comparisons</small>
+          </article>
+          <article>
+            <ShieldCheck size={19} />
+            <span>Success Rate</span>
+            <strong>{Number(responsesData.success_rate || 0).toFixed(1)}%</strong>
+            <small>{formatNumber(responsesData.successful)} successful responses</small>
+          </article>
+          <article>
+            <Activity size={19} />
+            <span>Health Checks</span>
+            <strong>{formatNumber(healthData.checks)}</strong>
+            <small>{formatNumber(healthData.operational)} operational</small>
+          </article>
+        </div>
+
+        <div className="admin-report-layout">
+          <div className="admin-report-panel">
+            <div className="admin-report-panel-head">
+              <div>
+                <h2>Generated Reports</h2>
+                <p>{formatNumber(reportsPagination.total)} saved reports</p>
+              </div>
+              <FileText size={20} />
+            </div>
+
+            <div className="admin-report-table-scroll">
+              <table className="admin-users-table">
+                <thead>
+                  <tr>
+                    <th>Report</th>
+                    <th>Type</th>
+                    <th>Period</th>
+                    <th>Generated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reportsLoading && savedReports.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="admin-table-message">
+                        <RefreshCw size={18} className="admin-spin" /> Loading reports...
+                      </td>
+                    </tr>
+                  ) : savedReports.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="admin-table-message">
+                        No generated reports yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    savedReports.map((report) => {
+                      const busy = reportActionId === report.id;
+                      return (
+                        <tr key={report.id}>
+                          <td>
+                            <strong>{report.title || "Admin Report"}</strong>
+                          </td>
+                          <td>
+                            <span className="admin-report-type">
+                              {String(report.report_type || "summary")
+                                .replace(/_/g, " ")}
+                            </span>
+                          </td>
+                          <td>{report.days || 30} days</td>
+                          <td>
+                            {report.created_at
+                              ? new Date(report.created_at).toLocaleString()
+                              : "—"}
+                          </td>
+                          <td>
+                            <div className="admin-user-actions">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                title="Preview report"
+                                onClick={() => openAdminReport(report)}
+                              >
+                                {busy ? (
+                                  <RefreshCw size={16} className="admin-spin" />
+                                ) : (
+                                  <FileText size={16} />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                title="Export CSV"
+                                onClick={() => downloadReportCSV(report)}
+                              >
+                                <BarChart3 size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Print / Save PDF"
+                                onClick={() => printReportPDF(report)}
+                              >
+                                <Upload size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-delete-user"
+                                disabled={busy}
+                                title="Delete report"
+                                onClick={() => deleteAdminReport(report)}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="admin-pagination">
+              <span>
+                Page {reportsPagination.page || 1} of{" "}
+                {Math.max(reportsPagination.total_pages || 0, 1)}
+              </span>
+              <div>
+                <button
+                  type="button"
+                  disabled={reportsLoading || !reportsPagination.has_previous}
+                  onClick={() =>
+                    loadReports({ page: Math.max(1, reportsPage - 1) })
+                  }
+                >
+                  <ChevronLeft size={16} /> Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={reportsLoading || !reportsPagination.has_next}
+                  onClick={() => loadReports({ page: reportsPage + 1 })}
+                >
+                  Next <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <aside className="admin-report-preview">
+            <div className="admin-report-panel-head">
+              <div>
+                <h2>Report Preview</h2>
+                <p>
+                  {selectedReport
+                    ? selectedReport.title
+                    : "Select or generate a report"}
+                </p>
+              </div>
+              <BarChart3 size={20} />
+            </div>
+
+            {!selectedReport ? (
+              <div className="admin-report-empty">
+                <FileText size={30} />
+                <strong>No report selected</strong>
+                <span>
+                  Generate a new report or open one from the report history.
+                </span>
+              </div>
+            ) : (
+              <>
+                <div className="admin-report-preview-actions">
+                  <button
+                    type="button"
+                    onClick={() => downloadReportCSV(selectedReport)}
+                  >
+                    <BarChart3 size={15} /> CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => printReportPDF(selectedReport)}
+                  >
+                    <Upload size={15} /> PDF
+                  </button>
+                </div>
+
+                <div className="admin-report-preview-body">
+                  {Object.entries(preview || {}).map(([section, value]) => (
+                    <div className="admin-report-preview-section" key={section}>
+                      <h3>{section.replace(/_/g, " ")}</h3>
+                      {Array.isArray(value) ? (
+                        value.length ? (
+                          value.slice(0, 10).map((item, index) => (
+                            <div className="admin-report-preview-row" key={index}>
+                              <span>
+                                {item?.model || item?.name || `Item ${index + 1}`}
+                              </span>
+                              <strong>
+                                {item?.requests ??
+                                  item?.count ??
+                                  item?.successful ??
+                                  "—"}
+                              </strong>
+                            </div>
+                          ))
+                        ) : (
+                          <span className="admin-report-muted">No data</span>
+                        )
+                      ) : value && typeof value === "object" ? (
+                        Object.entries(value).map(([key, cell]) => (
+                          <div className="admin-report-preview-row" key={key}>
+                            <span>{key.replace(/_/g, " ")}</span>
+                            <strong>
+                              {typeof cell === "object"
+                                ? JSON.stringify(cell)
+                                : String(cell ?? "—")}
+                            </strong>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="admin-report-preview-row">
+                          <span>Value</span>
+                          <strong>{String(value ?? "—")}</strong>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      </section>
+    );
+  };
+
   const renderModulePlaceholder = () => {
 
     const Icon =
@@ -4721,7 +5310,9 @@ function AdminDashboard() {
                           ? renderAnalytics()
                           : activeSection === "health"
                             ? renderSystemHealth()
-                            : renderModulePlaceholder()}
+                            : activeSection === "reports"
+                              ? renderReports()
+                              : renderModulePlaceholder()}
 
         </div>
 
@@ -7916,6 +8507,254 @@ function AdminDashboard() {
 
           .admin-health-layout {
             grid-template-columns: 1fr;
+          }
+        }
+
+
+        /* =====================================================
+           REPORTS
+        ===================================================== */
+        .admin-reports-page {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+
+        .admin-report-controls {
+          display: flex;
+          align-items: end;
+          gap: 12px;
+          flex-wrap: wrap;
+          padding: 16px;
+          background: #ffffff;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+        }
+
+        .admin-report-controls > div {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 180px;
+        }
+
+        .admin-report-controls label {
+          font-size: 12px;
+          font-weight: 700;
+          color: #6b7280;
+        }
+
+        .admin-report-controls select {
+          height: 40px;
+          padding: 0 12px;
+          border: 1px solid #d1d5db;
+          border-radius: 10px;
+          background: #ffffff;
+          color: #111827;
+          outline: none;
+        }
+
+        .admin-report-generate {
+          min-height: 40px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 0 16px;
+          border: 0;
+          border-radius: 10px;
+          background: #111827;
+          color: #ffffff;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .admin-report-generate:disabled {
+          opacity: .6;
+          cursor: not-allowed;
+        }
+
+        .admin-report-summary-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        .admin-report-summary-grid article {
+          min-height: 132px;
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          padding: 18px;
+          background: #ffffff;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+        }
+
+        .admin-report-summary-grid article > svg {
+          color: #4f46e5;
+        }
+
+        .admin-report-summary-grid article span,
+        .admin-report-summary-grid article small {
+          color: #6b7280;
+        }
+
+        .admin-report-summary-grid article strong {
+          font-size: 26px;
+          color: #111827;
+        }
+
+        .admin-report-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1.55fr) minmax(320px, .8fr);
+          gap: 16px;
+          align-items: start;
+        }
+
+        .admin-report-panel,
+        .admin-report-preview {
+          background: #ffffff;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          overflow: hidden;
+        }
+
+        .admin-report-panel-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          padding: 18px;
+          border-bottom: 1px solid #eef0f3;
+        }
+
+        .admin-report-panel-head h2 {
+          margin: 0 0 4px;
+          font-size: 17px;
+        }
+
+        .admin-report-panel-head p {
+          margin: 0;
+          color: #6b7280;
+          font-size: 13px;
+        }
+
+        .admin-report-table-scroll {
+          overflow-x: auto;
+        }
+
+        .admin-report-type {
+          display: inline-flex;
+          padding: 5px 9px;
+          border-radius: 999px;
+          background: #eef2ff;
+          color: #4338ca;
+          font-size: 12px;
+          font-weight: 700;
+          text-transform: capitalize;
+        }
+
+        .admin-report-preview {
+          position: sticky;
+          top: 16px;
+        }
+
+        .admin-report-preview-actions {
+          display: flex;
+          gap: 8px;
+          padding: 12px 18px;
+          border-bottom: 1px solid #eef0f3;
+        }
+
+        .admin-report-preview-actions button {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 11px;
+          border: 1px solid #d1d5db;
+          border-radius: 9px;
+          background: #ffffff;
+          cursor: pointer;
+          font-weight: 700;
+        }
+
+        .admin-report-empty {
+          min-height: 300px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 28px;
+          text-align: center;
+          color: #6b7280;
+        }
+
+        .admin-report-preview-body {
+          max-height: 620px;
+          overflow: auto;
+          padding: 16px 18px 20px;
+        }
+
+        .admin-report-preview-section {
+          margin-bottom: 18px;
+        }
+
+        .admin-report-preview-section h3 {
+          margin: 0 0 8px;
+          font-size: 13px;
+          text-transform: capitalize;
+          color: #374151;
+        }
+
+        .admin-report-preview-row {
+          display: flex;
+          justify-content: space-between;
+          gap: 14px;
+          padding: 8px 0;
+          border-bottom: 1px solid #f1f5f9;
+          font-size: 12px;
+        }
+
+        .admin-report-preview-row span {
+          color: #6b7280;
+          text-transform: capitalize;
+        }
+
+        .admin-report-preview-row strong {
+          max-width: 58%;
+          text-align: right;
+          overflow-wrap: anywhere;
+        }
+
+        .admin-report-muted {
+          color: #9ca3af;
+          font-size: 12px;
+        }
+
+        @media (max-width: 1100px) {
+          .admin-report-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .admin-report-layout {
+            grid-template-columns: 1fr;
+          }
+
+          .admin-report-preview {
+            position: static;
+          }
+        }
+
+        @media (max-width: 620px) {
+          .admin-report-summary-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .admin-report-controls > div,
+          .admin-report-generate {
+            width: 100%;
           }
         }
 

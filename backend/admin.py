@@ -139,6 +139,7 @@ history_collection = database["history"]
 
 comparison_history_collection = database["comparison_history"]
 admin_health_history_collection = database["admin_health_history"]
+admin_reports_collection = database["admin_reports"]
 
 
 
@@ -6128,3 +6129,528 @@ async def get_admin_system_health_history(
     except PyMongoError as error:
         print("Admin system health history error:", error)
         raise HTTPException(status_code=500, detail="Unable to load system health history.")
+
+
+# ============================================================
+# ADMIN - REPORTS
+# ============================================================
+
+class GenerateAdminReportRequest(BaseModel):
+    report_type: Literal[
+        "summary",
+        "users",
+        "activity",
+        "models",
+        "conversations",
+        "web_search",
+        "images",
+        "system_health",
+    ] = "summary"
+    days: int = 30
+    title: str | None = None
+
+
+def _report_period(days: int):
+    days = max(1, min(int(days), 365))
+    now = utc_now()
+    start = (now - timedelta(days=days - 1)).replace(
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    return days, start, now
+
+
+def _serialize_admin_report(document: dict) -> dict:
+    return {
+        "id": str(document.get("_id", "")),
+        "report_type": document.get("report_type") or "summary",
+        "title": document.get("title") or "Admin Report",
+        "days": int(document.get("days", 30) or 30),
+        "period": document.get("period") or {},
+        "summary": document.get("summary") or {},
+        "generated_by": document.get("generated_by") or {},
+        "created_at": serialize_datetime(document.get("created_at")),
+    }
+
+
+def _report_user_summary(start: datetime, now: datetime) -> dict:
+    period_query = {
+        "created_at": {
+            "$gte": start,
+            "$lte": now,
+        }
+    }
+
+    return {
+        "total": users_collection.count_documents({}),
+        "active": users_collection.count_documents(
+            {"is_active": {"$ne": False}}
+        ),
+        "disabled": users_collection.count_documents(
+            {"is_active": False}
+        ),
+        "admins": users_collection.count_documents(
+            {"role": "admin"}
+        ),
+        "verified": users_collection.count_documents(
+            {"email_verified": True}
+        ),
+        "new_in_period": users_collection.count_documents(
+            period_query
+        ),
+    }
+
+
+def _report_response_summary(period_query: dict) -> dict:
+    pipeline = [
+        {"$match": period_query},
+        {"$unwind": "$responses"},
+        {
+            "$group": {
+                "_id": None,
+                "total": {"$sum": 1},
+                "successful": {
+                    "$sum": {
+                        "$cond": [
+                            {"$eq": ["$responses.status", "success"]},
+                            1,
+                            0,
+                        ]
+                    }
+                },
+                "failed": {
+                    "$sum": {
+                        "$cond": [
+                            {"$eq": ["$responses.status", "success"]},
+                            0,
+                            1,
+                        ]
+                    }
+                },
+                "average_response_time": {
+                    "$avg": {
+                        "$cond": [
+                            {"$eq": ["$responses.status", "success"]},
+                            "$responses.response_time",
+                            None,
+                        ]
+                    }
+                },
+            }
+        },
+    ]
+
+    rows = list(history_collection.aggregate(pipeline))
+    row = rows[0] if rows else {}
+
+    total = int(row.get("total", 0) or 0)
+    successful = int(row.get("successful", 0) or 0)
+    failed = int(row.get("failed", 0) or 0)
+
+    return {
+        "total": total,
+        "successful": successful,
+        "failed": failed,
+        "success_rate": round(
+            (successful / total) * 100,
+            2,
+        ) if total else 0,
+        "average_response_time": round(
+            float(row.get("average_response_time", 0) or 0),
+            3,
+        ),
+    }
+
+
+def _build_admin_report(report_type: str, days: int) -> dict:
+    days, start, now = _report_period(days)
+
+    period_query = {
+        "created_at": {
+            "$gte": start,
+            "$lte": now,
+        }
+    }
+
+    users = _report_user_summary(start, now)
+
+    activity = {
+        "interactions": history_collection.count_documents(
+            period_query
+        ),
+        "comparisons": history_collection.count_documents(
+            {
+                **period_query,
+                "$or": [
+                    {"interaction_type": "comparison"},
+                    {"interaction_type": {"$exists": False}},
+                ],
+            }
+        ),
+        "chats": history_collection.count_documents(
+            {
+                **period_query,
+                "interaction_type": "chat",
+            }
+        ),
+        "web_searches": history_collection.count_documents(
+            {
+                **period_query,
+                "web_search.enabled": True,
+            }
+        ),
+        "generated_images": image_history_collection.count_documents(
+            period_query
+        ),
+    }
+
+    responses = _report_response_summary(period_query)
+    models = analytics_model_usage(period_query)
+
+    web_search_total = activity["web_searches"]
+    web_search_success = history_collection.count_documents(
+        {
+            **period_query,
+            "web_search.enabled": True,
+            "web_search.status": {
+                "$in": ["success", "successful", "completed", "ok"]
+            },
+        }
+    )
+    web_search_failed = history_collection.count_documents(
+        {
+            **period_query,
+            "web_search.enabled": True,
+            "web_search.status": {
+                "$in": ["failed", "error", "unavailable"]
+            },
+        }
+    )
+
+    health_rows = list(
+        admin_health_history_collection.find(
+            {
+                "created_at": {
+                    "$gte": start,
+                    "$lte": now,
+                }
+            },
+            {
+                "overall_status": 1,
+                "response_time_ms": 1,
+                "created_at": 1,
+            },
+        ).sort("created_at", -1)
+    )
+
+    health_latency = [
+        float(row.get("response_time_ms", 0) or 0)
+        for row in health_rows
+        if row.get("response_time_ms") is not None
+    ]
+
+    health = {
+        "checks": len(health_rows),
+        "operational": sum(
+            1 for row in health_rows
+            if row.get("overall_status") == "operational"
+        ),
+        "degraded": sum(
+            1 for row in health_rows
+            if row.get("overall_status") == "degraded"
+        ),
+        "down": sum(
+            1 for row in health_rows
+            if row.get("overall_status") == "down"
+        ),
+        "average_response_time_ms": round(
+            sum(health_latency) / len(health_latency),
+            2,
+        ) if health_latency else 0,
+    }
+
+    complete = {
+        "users": users,
+        "activity": activity,
+        "responses": responses,
+        "models": models,
+        "web_search": {
+            "total": web_search_total,
+            "successful": web_search_success,
+            "failed": web_search_failed,
+            "other": max(
+                web_search_total - web_search_success - web_search_failed,
+                0,
+            ),
+        },
+        "images": {
+            "generated": activity["generated_images"],
+        },
+        "system_health": health,
+    }
+
+    if report_type == "users":
+        data = {"users": users}
+    elif report_type == "activity":
+        data = {
+            "activity": activity,
+            "responses": responses,
+        }
+    elif report_type == "models":
+        data = {
+            "models": models,
+            "responses": responses,
+        }
+    elif report_type == "conversations":
+        data = {
+            "conversations": {
+                "total": activity["interactions"],
+                "comparisons": activity["comparisons"],
+                "chats": activity["chats"],
+            },
+            "responses": responses,
+        }
+    elif report_type == "web_search":
+        data = {"web_search": complete["web_search"]}
+    elif report_type == "images":
+        data = {"images": complete["images"]}
+    elif report_type == "system_health":
+        data = {"system_health": health}
+    else:
+        data = complete
+
+    return {
+        "report_type": report_type,
+        "days": days,
+        "period": {
+            "from": start.isoformat(),
+            "to": now.isoformat(),
+        },
+        "data": data,
+        "generated_at": now.isoformat(),
+    }
+
+
+@router.get("/reports/summary", summary="Reports Summary")
+async def get_admin_reports_summary(
+    days: int = Query(default=30, ge=1, le=365),
+    admin=Depends(require_admin),
+):
+    try:
+        report = _build_admin_report("summary", days)
+
+        return {
+            "status": "success",
+            "report": report,
+            "saved_reports": admin_reports_collection.count_documents({}),
+        }
+
+    except PyMongoError as error:
+        print("Admin reports summary error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load report summary.",
+        )
+
+
+@router.get("/reports", summary="List Generated Reports")
+async def get_admin_reports(
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    report_type: str | None = Query(default=None, max_length=50),
+    admin=Depends(require_admin),
+):
+    try:
+        query = {}
+
+        if report_type and report_type != "all":
+            query["report_type"] = report_type
+
+        total = admin_reports_collection.count_documents(query)
+        total_pages = math.ceil(total / limit) if total else 0
+
+        cursor = (
+            admin_reports_collection
+            .find(query)
+            .sort("created_at", -1)
+            .skip((page - 1) * limit)
+            .limit(limit)
+        )
+
+        reports = [
+            _serialize_admin_report(document)
+            for document in cursor
+        ]
+
+        return {
+            "status": "success",
+            "reports": reports,
+            "pagination": {
+                "page": page,
+                "limit": limit,
+                "total": total,
+                "total_pages": total_pages,
+                "has_previous": page > 1,
+                "has_next": page < total_pages if total_pages else False,
+            },
+        }
+
+    except PyMongoError as error:
+        print("Admin reports list error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load reports.",
+        )
+
+
+@router.post("/reports/generate", summary="Generate Admin Report")
+async def generate_admin_report(
+    request: GenerateAdminReportRequest,
+    admin=Depends(require_admin),
+):
+    try:
+        days = max(1, min(int(request.days), 365))
+        generated = _build_admin_report(
+            request.report_type,
+            days,
+        )
+
+        default_titles = {
+            "summary": "Admin Summary Report",
+            "users": "User Activity Report",
+            "activity": "Platform Activity Report",
+            "models": "AI Model Usage Report",
+            "conversations": "Conversations Report",
+            "web_search": "Web Search Report",
+            "images": "Image Generation Report",
+            "system_health": "System Health Report",
+        }
+
+        title = (
+            (request.title or "").strip()
+            or default_titles.get(request.report_type, "Admin Report")
+        )
+
+        document = {
+            "report_type": request.report_type,
+            "title": title,
+            "days": days,
+            "period": generated["period"],
+            "summary": generated["data"],
+            "generated_by": {
+                "id": str(admin.get("_id") or ""),
+                "name": (
+                    admin.get("name")
+                    or admin.get("email")
+                    or "Administrator"
+                ),
+                "email": admin.get("email"),
+            },
+            "created_at": utc_now(),
+        }
+
+        result = admin_reports_collection.insert_one(document)
+        document["_id"] = result.inserted_id
+
+        return {
+            "status": "success",
+            "message": "Report generated successfully.",
+            "report": {
+                **_serialize_admin_report(document),
+                "data": generated["data"],
+            },
+        }
+
+    except PyMongoError as error:
+        print("Admin report generation error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate report.",
+        )
+
+
+@router.get("/reports/{report_id}", summary="Get Generated Report")
+async def get_admin_report(
+    report_id: str,
+    admin=Depends(require_admin),
+):
+    try:
+        object_id = ObjectId(report_id)
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid report ID.",
+        )
+
+    try:
+        document = admin_reports_collection.find_one(
+            {"_id": object_id}
+        )
+
+        if not document:
+            raise HTTPException(
+                status_code=404,
+                detail="Report not found.",
+            )
+
+        report = _serialize_admin_report(document)
+        report["data"] = document.get("summary") or {}
+
+        return {
+            "status": "success",
+            "report": report,
+        }
+
+    except HTTPException:
+        raise
+
+    except PyMongoError as error:
+        print("Admin get report error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load report.",
+        )
+
+
+@router.delete("/reports/{report_id}", summary="Delete Generated Report")
+async def delete_admin_report(
+    report_id: str,
+    admin=Depends(require_admin),
+):
+    try:
+        object_id = ObjectId(report_id)
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid report ID.",
+        )
+
+    try:
+        result = admin_reports_collection.delete_one(
+            {"_id": object_id}
+        )
+
+        if result.deleted_count != 1:
+            raise HTTPException(
+                status_code=404,
+                detail="Report not found.",
+            )
+
+        return {
+            "status": "success",
+            "message": "Report deleted successfully.",
+            "report_id": report_id,
+        }
+
+    except HTTPException:
+        raise
+
+    except PyMongoError as error:
+        print("Admin delete report error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to delete report.",
+        )
+
