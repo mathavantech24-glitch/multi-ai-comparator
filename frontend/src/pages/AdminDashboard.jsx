@@ -429,6 +429,11 @@ function AdminDashboard() {
   const [analyticsUsers, setAnalyticsUsers] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
+  const [analyticsChartMode, setAnalyticsChartMode] = useState("timeline");
+  const [analyticsMetric, setAnalyticsMetric] = useState("interactions");
+  const [analyticsPieMetric, setAnalyticsPieMetric] = useState("activity");
+  const [analyticsTopModels, setAnalyticsTopModels] = useState(5);
+  const [analyticsShowValues, setAnalyticsShowValues] = useState(true);
 
   // ==========================================================
   // CURRENT MENU
@@ -3420,6 +3425,83 @@ function AdminDashboard() {
     [analyticsModels]
   );
 
+  const analyticsMetricOptions = {
+    interactions: { label: "Interactions", key: "interactions" },
+    generated_images: { label: "Generated Images", key: "generated_images" },
+    web_searches: { label: "Web Searches", key: "web_searches" },
+    new_users: { label: "New Users", key: "new_users" },
+  };
+
+  const analyticsSelectedMetric =
+    analyticsMetricOptions[analyticsMetric] ||
+    analyticsMetricOptions.interactions;
+
+  const analyticsTimelineMax = Math.max(
+    1,
+    ...analyticsActivity.map(
+      (item) => Number(item?.[analyticsSelectedMetric.key]) || 0
+    )
+  );
+
+  const analyticsPieData = useMemo(() => {
+    if (analyticsPieMetric === "responses") {
+      return [
+        {
+          label: "Successful",
+          value: Number(analyticsOverview?.responses?.successful) || 0,
+        },
+        {
+          label: "Failed",
+          value: Number(analyticsOverview?.responses?.failed) || 0,
+        },
+      ].filter((item) => item.value > 0);
+    }
+
+    if (analyticsPieMetric === "users") {
+      const totals = analyticsUsers?.totals || {};
+      return [
+        { label: "Active", value: Number(totals.active) || 0 },
+        { label: "Disabled", value: Number(totals.disabled) || 0 },
+      ].filter((item) => item.value > 0);
+    }
+
+    const activity = analyticsOverview?.activity || {};
+    return [
+      {
+        label: "Comparisons",
+        value: Number(activity.comparisons) || 0,
+      },
+      { label: "Chats", value: Number(activity.chats) || 0 },
+      {
+        label: "Web Searches",
+        value: Number(activity.web_searches) || 0,
+      },
+      {
+        label: "Generated Images",
+        value: Number(activity.generated_images) || 0,
+      },
+    ].filter((item) => item.value > 0);
+  }, [analyticsOverview, analyticsUsers, analyticsPieMetric]);
+
+  const analyticsPieTotal = analyticsPieData.reduce(
+    (total, item) => total + item.value,
+    0
+  );
+
+  let analyticsPieOffset = 0;
+  const analyticsPieGradient = analyticsPieData.length
+    ? `conic-gradient(${analyticsPieData
+        .map((item, index) => {
+          const start = analyticsPieOffset;
+          const size = analyticsPieTotal
+            ? (item.value / analyticsPieTotal) * 100
+            : 0;
+          analyticsPieOffset += size;
+          return `var(--analytics-pie-${(index % 6) + 1}) ${start}% ${analyticsPieOffset}%`;
+        })
+        .join(", ")})`
+    : "conic-gradient(#e5e7eb 0 100%)";
+
   const renderAnalytics = () => {
     const overview = analyticsOverview || {};
     const usersData = analyticsUsers || {};
@@ -3506,6 +3588,87 @@ function AdminDashboard() {
           </span>
         </div>
 
+        <div className="admin-analytics-control-panel">
+          <div className="admin-analytics-control-heading">
+            <div>
+              <strong>Visual Controls</strong>
+              <span>Manually choose the chart, metric and amount of data shown.</span>
+            </div>
+            <Settings size={19} />
+          </div>
+
+          <div className="admin-analytics-controls">
+            <label>
+              <span>Visualization</span>
+              <select
+                value={analyticsChartMode}
+                onChange={(event) =>
+                  setAnalyticsChartMode(event.target.value)
+                }
+              >
+                <option value="timeline">Timeline</option>
+                <option value="bars">Bar Chart</option>
+                <option value="pie">Pie / Donut</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Timeline metric</span>
+              <select
+                value={analyticsMetric}
+                onChange={(event) =>
+                  setAnalyticsMetric(event.target.value)
+                }
+              >
+                <option value="interactions">Interactions</option>
+                <option value="generated_images">Generated Images</option>
+                <option value="web_searches">Web Searches</option>
+                <option value="new_users">New Users</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Pie data</span>
+              <select
+                value={analyticsPieMetric}
+                onChange={(event) =>
+                  setAnalyticsPieMetric(event.target.value)
+                }
+              >
+                <option value="activity">Activity Mix</option>
+                <option value="responses">Response Status</option>
+                <option value="users">Account Status</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Top models</span>
+              <select
+                value={analyticsTopModels}
+                onChange={(event) =>
+                  setAnalyticsTopModels(Number(event.target.value))
+                }
+              >
+                <option value={3}>Top 3</option>
+                <option value={5}>Top 5</option>
+                <option value={10}>Top 10</option>
+                <option value={25}>Top 25</option>
+              </select>
+            </label>
+
+            <label className="admin-analytics-check">
+              <input
+                type="checkbox"
+                checked={analyticsShowValues}
+                onChange={(event) =>
+                  setAnalyticsShowValues(event.target.checked)
+                }
+              />
+              <span>Show chart values</span>
+            </label>
+          </div>
+        </div>
+
         <div className="admin-analytics-stat-grid">
           <article className="admin-analytics-stat-card">
             <Users size={20} />
@@ -3580,95 +3743,144 @@ function AdminDashboard() {
           <article className="admin-panel admin-analytics-wide">
             <div className="admin-panel-header">
               <div>
-                <h2>Daily Activity</h2>
+                <h2>
+                  {analyticsChartMode === "pie"
+                    ? "Distribution"
+                    : analyticsChartMode === "bars"
+                      ? "Activity Bar Chart"
+                      : "Activity Timeline"}
+                </h2>
                 <p>
-                  Interactions, images, searches and new users
+                  {analyticsChartMode === "pie"
+                    ? "Part-to-whole analytics for the selected category"
+                    : `${analyticsSelectedMetric.label} across the selected period`}
                 </p>
               </div>
-              <BarChart3 size={20} />
+              {analyticsChartMode === "pie" ? (
+                <Gauge size={20} />
+              ) : (
+                <BarChart3 size={20} />
+              )}
             </div>
 
             {analyticsLoading && analyticsActivity.length === 0 ? (
               <div className="admin-analytics-empty">
                 <RefreshCw size={20} className="admin-spin" />
-                Loading activity...
+                Loading analytics...
               </div>
+            ) : analyticsChartMode === "pie" ? (
+              analyticsPieData.length === 0 ? (
+                <div className="admin-analytics-empty">
+                  No distribution data for this period.
+                </div>
+              ) : (
+                <div className="admin-analytics-pie-layout">
+                  <div
+                    className="admin-analytics-donut"
+                    style={{ background: analyticsPieGradient }}
+                  >
+                    <div>
+                      <strong>{formatNumber(analyticsPieTotal)}</strong>
+                      <span>Total</span>
+                    </div>
+                  </div>
+
+                  <div className="admin-analytics-pie-legend">
+                    {analyticsPieData.map((item, index) => (
+                      <div key={item.label}>
+                        <i
+                          className={`analytics-pie-color-${(index % 6) + 1}`}
+                        />
+                        <span>{item.label}</span>
+                        <strong>
+                          {formatNumber(item.value)}
+                          {analyticsShowValues && analyticsPieTotal > 0
+                            ? ` · ${(
+                                (item.value / analyticsPieTotal) *
+                                100
+                              ).toFixed(1)}%`
+                            : ""}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
             ) : analyticsActivity.length === 0 ? (
               <div className="admin-analytics-empty">
                 No activity data for this period.
               </div>
-            ) : (
-              <>
-                <div className="admin-analytics-legend">
-                  <span><i className="legend-interactions" />Interactions</span>
-                  <span><i className="legend-images" />Images</span>
-                  <span><i className="legend-searches" />Searches</span>
-                  <span><i className="legend-users" />New users</span>
-                </div>
+            ) : analyticsChartMode === "bars" ? (
+              <div className="admin-analytics-manual-bars">
+                {analyticsActivity.map((item) => {
+                  const value =
+                    Number(
+                      item?.[analyticsSelectedMetric.key]
+                    ) || 0;
+                  const width =
+                    (value / analyticsTimelineMax) * 100;
 
-                <div className="admin-analytics-chart">
-                  {analyticsActivity.map((item) => (
+                  return (
                     <div
-                      className="admin-analytics-day"
+                      className="admin-analytics-manual-bar-row"
                       key={item.date}
-                      title={`${item.date}: ${item.interactions || 0} interactions`}
                     >
-                      <div className="admin-analytics-bars">
-                        <span
-                          className="bar-interactions"
-                          style={{
-                            height: `${Math.max(
-                              2,
-                              ((Number(item.interactions) || 0) /
-                                analyticsMaxActivity) *
-                                100
-                            )}%`,
-                          }}
-                        />
-                        <span
-                          className="bar-images"
-                          style={{
-                            height: `${Math.max(
-                              2,
-                              ((Number(item.generated_images) || 0) /
-                                analyticsMaxActivity) *
-                                100
-                            )}%`,
-                          }}
-                        />
-                        <span
-                          className="bar-searches"
-                          style={{
-                            height: `${Math.max(
-                              2,
-                              ((Number(item.web_searches) || 0) /
-                                analyticsMaxActivity) *
-                                100
-                            )}%`,
-                          }}
-                        />
-                        <span
-                          className="bar-users"
-                          style={{
-                            height: `${Math.max(
-                              2,
-                              ((Number(item.new_users) || 0) /
-                                analyticsMaxActivity) *
-                                100
-                            )}%`,
-                          }}
-                        />
+                      <span>
+                        {new Date(
+                          `${item.date}T00:00:00`
+                        ).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </span>
+                      <div>
+                        <i style={{ width: `${width}%` }} />
                       </div>
-                      <small>
-                        {new Date(`${item.date}T00:00:00`).toLocaleDateString(
-                          undefined,
-                          { month: "short", day: "numeric" }
-                        )}
-                      </small>
+                      {analyticsShowValues && (
+                        <strong>{formatNumber(value)}</strong>
+                      )}
                     </div>
-                  ))}
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="admin-analytics-timeline">
+                <div className="admin-analytics-timeline-track">
+                  {analyticsActivity.map((item) => {
+                    const value =
+                      Number(
+                        item?.[analyticsSelectedMetric.key]
+                      ) || 0;
+                    const height = Math.max(
+                      3,
+                      (value / analyticsTimelineMax) * 100
+                    );
+
+                    return (
+                      <div
+                        className="admin-analytics-timeline-point"
+                        key={item.date}
+                        title={`${item.date}: ${value} ${analyticsSelectedMetric.label}`}
+                      >
+                        {analyticsShowValues && (
+                          <b>{formatNumber(value)}</b>
+                        )}
+                        <div>
+                          <i style={{ height: `${height}%` }} />
+                        </div>
+                        <small>
+                          {new Date(
+                            `${item.date}T00:00:00`
+                          ).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </small>
+                      </div>
+                    );
+                  })}
                 </div>
-              </>
+              </div>
             )}
           </article>
 
@@ -3715,7 +3927,7 @@ function AdminDashboard() {
                   No model usage data.
                 </div>
               ) : (
-                analyticsModels.map((model, index) => {
+                analyticsModels.slice(0, analyticsTopModels).map((model, index) => {
                   const successRate = model.requests
                     ? (Number(model.successful || 0) /
                         Number(model.requests)) *
@@ -6416,6 +6628,273 @@ function AdminDashboard() {
           .admin-web-clear-button,
           .admin-web-search-toolbar .admin-filter-button {
             width: 100%;
+          }
+        }
+
+        .admin-analytics-control-panel {
+          padding: 16px;
+          border: 1px solid #e2e8f0;
+          border-radius: 14px;
+          background: #fff;
+          box-shadow: 0 5px 18px rgba(15, 23, 42, 0.04);
+        }
+
+        .admin-analytics-control-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 14px;
+        }
+
+        .admin-analytics-control-heading > div {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .admin-analytics-control-heading strong {
+          color: #0f172a;
+          font-size: 14px;
+        }
+
+        .admin-analytics-control-heading span {
+          color: #64748b;
+          font-size: 12px;
+        }
+
+        .admin-analytics-controls {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 10px;
+          align-items: end;
+        }
+
+        .admin-analytics-controls label {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .admin-analytics-controls label > span {
+          color: #64748b;
+          font-size: 11px;
+          font-weight: 700;
+        }
+
+        .admin-analytics-controls select {
+          width: 100%;
+          min-height: 39px;
+          padding: 0 10px;
+          border: 1px solid #dbe3ef;
+          border-radius: 9px;
+          background: #fff;
+          color: #24324a;
+          font: inherit;
+          outline: none;
+        }
+
+        .admin-analytics-check {
+          min-height: 39px;
+          flex-direction: row !important;
+          align-items: center;
+          padding: 0 11px;
+          border: 1px solid #dbe3ef;
+          border-radius: 9px;
+        }
+
+        .admin-analytics-check input {
+          accent-color: #2563eb;
+        }
+
+        .admin-analytics-check span {
+          font-size: 12px !important;
+        }
+
+        .admin-analytics-pie-layout {
+          min-height: 270px;
+          display: grid;
+          grid-template-columns: minmax(180px, 0.8fr) minmax(220px, 1fr);
+          align-items: center;
+          gap: 30px;
+        }
+
+        .admin-analytics-donut {
+          --analytics-pie-1: #2563eb;
+          --analytics-pie-2: #7c3aed;
+          --analytics-pie-3: #0891b2;
+          --analytics-pie-4: #16a34a;
+          --analytics-pie-5: #ea580c;
+          --analytics-pie-6: #dc2626;
+          width: min(220px, 80%);
+          aspect-ratio: 1;
+          margin: auto;
+          display: grid;
+          place-items: center;
+          border-radius: 50%;
+        }
+
+        .admin-analytics-donut > div {
+          width: 58%;
+          aspect-ratio: 1;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          border-radius: 50%;
+          background: #fff;
+          box-shadow: inset 0 0 0 1px #eef2f7;
+        }
+
+        .admin-analytics-donut strong {
+          color: #0f172a;
+          font-size: 24px;
+        }
+
+        .admin-analytics-donut span {
+          color: #64748b;
+          font-size: 11px;
+        }
+
+        .admin-analytics-pie-legend {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+
+        .admin-analytics-pie-legend > div {
+          display: grid;
+          grid-template-columns: 10px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 9px;
+          padding: 10px 0;
+          border-bottom: 1px solid #eef2f7;
+          color: #475569;
+          font-size: 12px;
+        }
+
+        .admin-analytics-pie-legend i {
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+        }
+
+        .analytics-pie-color-1 { background: #2563eb; }
+        .analytics-pie-color-2 { background: #7c3aed; }
+        .analytics-pie-color-3 { background: #0891b2; }
+        .analytics-pie-color-4 { background: #16a34a; }
+        .analytics-pie-color-5 { background: #ea580c; }
+        .analytics-pie-color-6 { background: #dc2626; }
+
+        .admin-analytics-manual-bars {
+          max-height: 330px;
+          overflow: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 9px;
+          padding: 4px 2px;
+        }
+
+        .admin-analytics-manual-bar-row {
+          display: grid;
+          grid-template-columns: 60px minmax(100px, 1fr) 55px;
+          align-items: center;
+          gap: 10px;
+          color: #64748b;
+          font-size: 11px;
+        }
+
+        .admin-analytics-manual-bar-row > div {
+          height: 11px;
+          overflow: hidden;
+          border-radius: 999px;
+          background: #eef2f7;
+        }
+
+        .admin-analytics-manual-bar-row i {
+          display: block;
+          height: 100%;
+          border-radius: inherit;
+          background: #2563eb;
+        }
+
+        .admin-analytics-manual-bar-row strong {
+          color: #334155;
+          text-align: right;
+        }
+
+        .admin-analytics-timeline {
+          overflow-x: auto;
+          padding: 8px 0 0;
+        }
+
+        .admin-analytics-timeline-track {
+          min-width: max-content;
+          height: 275px;
+          display: flex;
+          align-items: stretch;
+          gap: 7px;
+          padding: 0 4px;
+          border-bottom: 1px solid #e2e8f0;
+        }
+
+        .admin-analytics-timeline-point {
+          width: 36px;
+          display: grid;
+          grid-template-rows: 22px 1fr 38px;
+          align-items: end;
+          justify-items: center;
+          gap: 4px;
+        }
+
+        .admin-analytics-timeline-point b {
+          color: #334155;
+          font-size: 9px;
+        }
+
+        .admin-analytics-timeline-point > div {
+          width: 100%;
+          height: 200px;
+          display: flex;
+          align-items: flex-end;
+          justify-content: center;
+          border-bottom: 1px dashed #cbd5e1;
+        }
+
+        .admin-analytics-timeline-point i {
+          width: 8px;
+          min-height: 3px;
+          border-radius: 6px 6px 0 0;
+          background: #2563eb;
+        }
+
+        .admin-analytics-timeline-point small {
+          color: #94a3b8;
+          font-size: 9px;
+          writing-mode: vertical-rl;
+          transform: rotate(180deg);
+        }
+
+        @media (max-width: 1100px) {
+          .admin-analytics-controls {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 720px) {
+          .admin-analytics-controls {
+            grid-template-columns: 1fr 1fr;
+          }
+
+          .admin-analytics-pie-layout {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .admin-analytics-controls {
+            grid-template-columns: 1fr;
           }
         }
 
