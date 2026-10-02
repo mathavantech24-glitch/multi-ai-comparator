@@ -2,7 +2,19 @@ from __future__ import annotations
 
 
 
+
+
+
+
 import math
+
+
+
+
+
+
+
+
 
 
 
@@ -14,7 +26,19 @@ from datetime import datetime, timedelta, timezone
 
 
 
+
+
+
+
 from typing import Literal
+
+
+
+
+
+
+
+
 
 
 
@@ -26,7 +50,15 @@ from bson import ObjectId
 
 
 
+
+
+
+
 from fastapi import (
+
+
+
+
 
 
 
@@ -34,7 +66,15 @@ from fastapi import (
 
 
 
+
+
+
+
     Depends,
+
+
+
+
 
 
 
@@ -42,7 +82,15 @@ from fastapi import (
 
 
 
+
+
+
+
     Query,
+
+
+
+
 
 
 
@@ -50,11 +98,23 @@ from fastapi import (
 
 
 
+
+
+
+
 )
 
 
 
+
+
+
+
 from pydantic import BaseModel
+
+
+
+
 
 
 
@@ -66,7 +126,19 @@ from pymongo.errors import PyMongoError
 
 
 
+
+
+
+
+
+
+
+
 from auth import (
+
+
+
+
 
 
 
@@ -74,7 +146,15 @@ from auth import (
 
 
 
+
+
+
+
     users_collection,
+
+
+
+
 
 
 
@@ -90,7 +170,23 @@ from auth import (
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -98,7 +194,19 @@ from auth import (
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -110,11 +218,23 @@ router = APIRouter(
 
 
 
+
+
+
+
     prefix="/admin",
 
 
 
+
+
+
+
     tags=["Admin"],
+
+
+
+
 
 
 
@@ -130,7 +250,23 @@ router = APIRouter(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -138,7 +274,19 @@ router = APIRouter(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -158,7 +306,23 @@ database = users_collection.database
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # These collections are optional.
+
+
+
+
 
 
 
@@ -170,13 +334,29 @@ database = users_collection.database
 
 
 
+
+
+
+
+
+
+
+
 comparisons_collection = database["comparisons"]
+
+
+
+
 
 
 
 image_history_collection = database["image_generations"]
 
+
+
 history_collection = database["history"]
+
+
 
 comparison_history_collection = database["comparison_history"]
 
@@ -190,7 +370,23 @@ comparison_history_collection = database["comparison_history"]
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -198,7 +394,19 @@ comparison_history_collection = database["comparison_history"]
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -207,6 +415,10 @@ comparison_history_collection = database["comparison_history"]
 
 
 class UpdateUserRoleRequest(BaseModel):
+
+
+
+
 
 
 
@@ -222,7 +434,23 @@ class UpdateUserRoleRequest(BaseModel):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 class UpdateUserStatusRequest(BaseModel):
+
+
+
+
 
 
 
@@ -238,7 +466,23 @@ class UpdateUserStatusRequest(BaseModel):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -246,7 +490,19 @@ class UpdateUserStatusRequest(BaseModel):
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -255,6 +511,10 @@ class UpdateUserStatusRequest(BaseModel):
 
 
 def utc_now() -> datetime:
+
+
+
+
 
 
 
@@ -270,11 +530,31 @@ def utc_now() -> datetime:
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 def object_id_from_string(value: str) -> ObjectId:
 
 
 
+
+
+
+
     """
+
+
+
+
 
 
 
@@ -282,7 +562,19 @@ def object_id_from_string(value: str) -> ObjectId:
 
 
 
+
+
+
+
     """
+
+
+
+
+
+
+
+
 
 
 
@@ -294,7 +586,19 @@ def object_id_from_string(value: str) -> ObjectId:
 
 
 
+
+
+
+
         return ObjectId(value)
+
+
+
+
+
+
+
+
 
 
 
@@ -306,7 +610,15 @@ def object_id_from_string(value: str) -> ObjectId:
 
 
 
+
+
+
+
         raise HTTPException(
+
+
+
+
 
 
 
@@ -314,7 +626,15 @@ def object_id_from_string(value: str) -> ObjectId:
 
 
 
+
+
+
+
             detail="Invalid user ID.",
+
+
+
+
 
 
 
@@ -330,11 +650,31 @@ def object_id_from_string(value: str) -> ObjectId:
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 def serialize_datetime(value):
 
 
 
+
+
+
+
     """
+
+
+
+
 
 
 
@@ -342,7 +682,19 @@ def serialize_datetime(value):
 
 
 
+
+
+
+
     """
+
+
+
+
+
+
+
+
 
 
 
@@ -354,7 +706,19 @@ def serialize_datetime(value):
 
 
 
+
+
+
+
         return None
+
+
+
+
+
+
+
+
 
 
 
@@ -370,7 +734,19 @@ def serialize_datetime(value):
 
 
 
+
+
+
+
+
+
+
+
         if value.tzinfo is None:
+
+
+
+
 
 
 
@@ -378,7 +754,15 @@ def serialize_datetime(value):
 
 
 
+
+
+
+
                 tzinfo=timezone.utc,
+
+
+
+
 
 
 
@@ -390,7 +774,23 @@ def serialize_datetime(value):
 
 
 
+
+
+
+
+
+
+
+
         return value.isoformat()
+
+
+
+
+
+
+
+
 
 
 
@@ -410,11 +810,31 @@ def serialize_datetime(value):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
     """
+
+
+
+
 
 
 
@@ -426,7 +846,19 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
+
+
+
+
     Never expose:
+
+
+
+
 
 
 
@@ -434,7 +866,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
     - reset tokens
+
+
+
+
 
 
 
@@ -442,7 +882,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
     - OAuth secrets
+
+
+
+
 
 
 
@@ -454,7 +902,19 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
+
+
+
+
     return {
+
+
+
+
 
 
 
@@ -462,7 +922,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
         "name": user.get(
+
+
+
+
 
 
 
@@ -470,11 +938,23 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             "",
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -482,7 +962,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             "email",
+
+
+
+
 
 
 
@@ -490,7 +978,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -498,7 +994,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             "role",
+
+
+
+
 
 
 
@@ -506,7 +1010,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -514,7 +1026,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             "is_active",
+
+
+
+
 
 
 
@@ -522,7 +1042,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -530,7 +1058,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             "email_verified",
+
+
+
+
 
 
 
@@ -538,7 +1074,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -546,7 +1090,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             "auth_provider",
+
+
+
+
 
 
 
@@ -554,7 +1106,15 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -562,11 +1122,23 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             "avatar_url",
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -574,11 +1146,23 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             user.get("created_at"),
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -586,11 +1170,23 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             user.get("updated_at"),
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -598,11 +1194,23 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             user.get("email_verified_at"),
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -610,11 +1218,23 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
             user.get("last_login_at"),
 
 
 
+
+
+
+
         ),
+
+
+
+
 
 
 
@@ -630,7 +1250,23 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -638,7 +1274,19 @@ def serialize_admin_user(user: dict) -> dict:
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -650,7 +1298,15 @@ async def require_admin(
 
 
 
+
+
+
+
     current_user=Depends(
+
+
+
+
 
 
 
@@ -658,7 +1314,15 @@ async def require_admin(
 
 
 
+
+
+
+
     ),
+
+
+
+
 
 
 
@@ -666,7 +1330,15 @@ async def require_admin(
 
 
 
+
+
+
+
     """
+
+
+
+
 
 
 
@@ -678,11 +1350,27 @@ async def require_admin(
 
 
 
+
+
+
+
+
+
+
+
     We deliberately check the current MongoDB user document rather
 
 
 
+
+
+
+
     than trusting only the role stored in the JWT.
+
+
+
+
 
 
 
@@ -694,7 +1382,19 @@ async def require_admin(
 
 
 
+
+
+
+
+
+
+
+
     if current_user.get(
+
+
+
+
 
 
 
@@ -702,7 +1402,15 @@ async def require_admin(
 
 
 
+
+
+
+
         "user",
+
+
+
+
 
 
 
@@ -714,7 +1422,19 @@ async def require_admin(
 
 
 
+
+
+
+
+
+
+
+
         raise HTTPException(
+
+
+
+
 
 
 
@@ -722,11 +1442,27 @@ async def require_admin(
 
 
 
+
+
+
+
             detail="Administrator access required.",
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -738,11 +1474,23 @@ async def require_admin(
 
 
 
+
+
+
+
         "is_active",
 
 
 
+
+
+
+
         True,
+
+
+
+
 
 
 
@@ -754,7 +1502,19 @@ async def require_admin(
 
 
 
+
+
+
+
+
+
+
+
         raise HTTPException(
+
+
+
+
 
 
 
@@ -762,11 +1522,27 @@ async def require_admin(
 
 
 
+
+
+
+
             detail="Administrator account is disabled.",
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -786,7 +1562,23 @@ async def require_admin(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -794,7 +1586,19 @@ async def require_admin(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -806,7 +1610,15 @@ async def require_admin(
 
 
 
+
+
+
+
     "/health",
+
+
+
+
 
 
 
@@ -814,7 +1626,15 @@ async def require_admin(
 
 
 
+
+
+
+
 )
+
+
+
+
 
 
 
@@ -822,7 +1642,15 @@ async def admin_health(
 
 
 
+
+
+
+
     admin=Depends(require_admin),
+
+
+
+
 
 
 
@@ -830,7 +1658,15 @@ async def admin_health(
 
 
 
+
+
+
+
     return {
+
+
+
+
 
 
 
@@ -838,7 +1674,15 @@ async def admin_health(
 
 
 
+
+
+
+
         "message": "Admin API is running.",
+
+
+
+
 
 
 
@@ -854,7 +1698,23 @@ async def admin_health(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -862,7 +1722,19 @@ async def admin_health(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -874,7 +1746,15 @@ async def admin_health(
 
 
 
+
+
+
+
     "/overview",
+
+
+
+
 
 
 
@@ -882,7 +1762,15 @@ async def admin_health(
 
 
 
+
+
+
+
 )
+
+
+
+
 
 
 
@@ -890,7 +1778,15 @@ async def admin_overview(
 
 
 
+
+
+
+
     admin=Depends(require_admin),
+
+
+
+
 
 
 
@@ -898,7 +1794,15 @@ async def admin_overview(
 
 
 
+
+
+
+
     """
+
+
+
+
 
 
 
@@ -906,7 +1810,19 @@ async def admin_overview(
 
 
 
+
+
+
+
     """
+
+
+
+
+
+
+
+
 
 
 
@@ -922,7 +1838,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -930,7 +1858,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -942,11 +1882,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents({})
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -958,7 +1914,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -966,7 +1930,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "is_active": {
+
+
+
+
 
 
 
@@ -974,7 +1946,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     }
+
+
+
+
 
 
 
@@ -982,11 +1962,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -998,7 +1994,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1006,7 +2010,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "is_active": False
+
+
+
+
 
 
 
@@ -1014,11 +2026,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1030,7 +2058,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1038,7 +2074,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "role": "admin"
+
+
+
+
 
 
 
@@ -1046,11 +2090,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1062,7 +2122,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1070,11 +2138,23 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "$or": [
 
 
 
+
+
+
+
                         {
+
+
+
+
 
 
 
@@ -1082,7 +2162,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                         },
+
+
+
+
 
 
 
@@ -1090,7 +2178,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                             "role": {
+
+
+
+
 
 
 
@@ -1098,7 +2194,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                             }
+
+
+
+
 
 
 
@@ -1106,7 +2210,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     ]
+
+
+
+
 
 
 
@@ -1114,11 +2226,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1130,7 +2258,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1138,7 +2274,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "email_verified": True
+
+
+
+
 
 
 
@@ -1146,11 +2290,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1162,7 +2322,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1170,7 +2338,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "email_verified": {
+
+
+
+
 
 
 
@@ -1178,7 +2354,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     }
+
+
+
+
 
 
 
@@ -1186,7 +2370,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
+
+
+
+
 
 
 
@@ -1198,7 +2390,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -1206,7 +2410,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -1218,7 +2434,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1226,11 +2450,23 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "$or": [
 
 
 
+
+
+
+
                         {
+
+
+
+
 
 
 
@@ -1238,7 +2474,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                         },
+
+
+
+
 
 
 
@@ -1246,7 +2490,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                             "auth_provider": {
+
+
+
+
 
 
 
@@ -1254,7 +2506,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                             }
+
+
+
+
 
 
 
@@ -1262,7 +2522,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     ]
+
+
+
+
 
 
 
@@ -1270,11 +2538,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1286,7 +2570,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1294,7 +2586,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "auth_provider": "google"
+
+
+
+
 
 
 
@@ -1302,11 +2602,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1318,7 +2634,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1326,7 +2650,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "auth_provider": "github"
+
+
+
+
 
 
 
@@ -1334,7 +2666,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
+
+
+
+
 
 
 
@@ -1346,7 +2686,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -1354,7 +2706,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -1366,7 +2730,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             utc_now()
+
+
+
+
 
 
 
@@ -1374,7 +2746,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1386,7 +2770,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1394,7 +2786,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "created_at": {
+
+
+
+
 
 
 
@@ -1402,7 +2802,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     }
+
+
+
+
 
 
 
@@ -1410,11 +2818,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1426,7 +2850,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             utc_now()
+
+
+
+
 
 
 
@@ -1434,7 +2866,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1446,7 +2890,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection.count_documents(
+
+
+
+
 
 
 
@@ -1454,7 +2906,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     "created_at": {
+
+
+
+
 
 
 
@@ -1462,7 +2922,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                     }
+
+
+
+
 
 
 
@@ -1470,7 +2938,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             )
+
+
+
+
 
 
 
@@ -1482,7 +2958,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -1490,7 +2978,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -1502,11 +3002,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             comparisons_collection.count_documents({})
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1518,7 +3034,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             image_history_collection.count_documents({})
+
+
+
+
 
 
 
@@ -1530,7 +3054,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -1538,7 +3074,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -1550,7 +3098,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             users_collection
+
+
+
+
 
 
 
@@ -1558,7 +3114,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             .sort(
+
+
+
+
 
 
 
@@ -1566,7 +3130,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                 -1,
+
+
+
+
 
 
 
@@ -1574,7 +3146,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             .limit(5)
+
+
+
+
 
 
 
@@ -1586,7 +3166,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         recent_users = [
+
+
+
+
 
 
 
@@ -1594,7 +3186,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             for user in recent_cursor
+
+
+
+
 
 
 
@@ -1606,7 +3206,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -1614,7 +3226,19 @@ async def admin_overview(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -1626,7 +3250,19 @@ async def admin_overview(
 
 
 
+
+
+
+
             "status": "success",
+
+
+
+
+
+
+
+
 
 
 
@@ -1638,7 +3274,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "total": total_users,
+
+
+
+
 
 
 
@@ -1646,7 +3290,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "disabled": disabled_users,
+
+
+
+
 
 
 
@@ -1654,7 +3306,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "regular_users": regular_users,
+
+
+
+
 
 
 
@@ -1662,7 +3322,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "unverified": unverified_users,
+
+
+
+
 
 
 
@@ -1670,11 +3338,27 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "new_last_30_days": new_users_last_30_days,
 
 
 
+
+
+
+
             },
+
+
+
+
+
+
+
+
 
 
 
@@ -1686,7 +3370,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "local": local_users,
+
+
+
+
 
 
 
@@ -1694,11 +3386,27 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "github": github_users,
 
 
 
+
+
+
+
             },
+
+
+
+
+
+
+
+
 
 
 
@@ -1710,7 +3418,15 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "total_comparisons": total_comparisons,
+
+
+
+
 
 
 
@@ -1718,7 +3434,19 @@ async def admin_overview(
 
 
 
+
+
+
+
             },
+
+
+
+
+
+
+
+
 
 
 
@@ -1734,7 +3462,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
             "generated_at": (
+
+
+
+
 
 
 
@@ -1742,11 +3482,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             ),
 
 
 
+
+
+
+
         }
+
+
+
+
+
+
+
+
 
 
 
@@ -1762,7 +3518,19 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
         print(
+
+
+
+
 
 
 
@@ -1770,11 +3538,27 @@ async def admin_overview(
 
 
 
+
+
+
+
             error,
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -1786,7 +3570,15 @@ async def admin_overview(
 
 
 
+
+
+
+
             status_code=500,
+
+
+
+
 
 
 
@@ -1794,11 +3586,23 @@ async def admin_overview(
 
 
 
+
+
+
+
                 "Unable to load admin dashboard statistics."
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -1814,7 +3618,23 @@ async def admin_overview(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -1822,7 +3642,19 @@ async def admin_overview(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -1834,7 +3666,15 @@ async def admin_overview(
 
 
 
+
+
+
+
     "/users",
+
+
+
+
 
 
 
@@ -1842,7 +3682,15 @@ async def admin_overview(
 
 
 
+
+
+
+
 )
+
+
+
+
 
 
 
@@ -1850,11 +3698,23 @@ async def list_users(
 
 
 
+
+
+
+
     search: str | None = Query(
 
 
 
+
+
+
+
         default=None,
+
+
+
+
 
 
 
@@ -1862,7 +3722,15 @@ async def list_users(
 
 
 
+
+
+
+
     ),
+
+
+
+
 
 
 
@@ -1870,7 +3738,15 @@ async def list_users(
 
 
 
+
+
+
+
         "user",
+
+
+
+
 
 
 
@@ -1878,7 +3754,15 @@ async def list_users(
 
 
 
+
+
+
+
     ] | None = Query(
+
+
+
+
 
 
 
@@ -1886,7 +3770,15 @@ async def list_users(
 
 
 
+
+
+
+
     ),
+
+
+
+
 
 
 
@@ -1894,11 +3786,23 @@ async def list_users(
 
 
 
+
+
+
+
         default=None,
 
 
 
+
+
+
+
     ),
+
+
+
+
 
 
 
@@ -1906,11 +3810,23 @@ async def list_users(
 
 
 
+
+
+
+
         default=None,
 
 
 
+
+
+
+
     ),
+
+
+
+
 
 
 
@@ -1918,7 +3834,15 @@ async def list_users(
 
 
 
+
+
+
+
         default=1,
+
+
+
+
 
 
 
@@ -1926,7 +3850,15 @@ async def list_users(
 
 
 
+
+
+
+
     ),
+
+
+
+
 
 
 
@@ -1934,7 +3866,15 @@ async def list_users(
 
 
 
+
+
+
+
         default=20,
+
+
+
+
 
 
 
@@ -1942,7 +3882,15 @@ async def list_users(
 
 
 
+
+
+
+
         le=100,
+
+
+
+
 
 
 
@@ -1950,7 +3898,15 @@ async def list_users(
 
 
 
+
+
+
+
     admin=Depends(require_admin),
+
+
+
+
 
 
 
@@ -1958,7 +3914,15 @@ async def list_users(
 
 
 
+
+
+
+
     """
+
+
+
+
 
 
 
@@ -1966,7 +3930,15 @@ async def list_users(
 
 
 
+
+
+
+
     - search
+
+
+
+
 
 
 
@@ -1974,7 +3946,15 @@ async def list_users(
 
 
 
+
+
+
+
     - account status filter
+
+
+
+
 
 
 
@@ -1982,11 +3962,27 @@ async def list_users(
 
 
 
+
+
+
+
     - pagination
 
 
 
+
+
+
+
     """
+
+
+
+
+
+
+
+
 
 
 
@@ -2002,6 +3998,14 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         query = {}
 
 
@@ -2010,7 +4014,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -2018,7 +4034,19 @@ async def list_users(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -2034,7 +4062,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
             clean_search = (
+
+
+
+
 
 
 
@@ -2042,7 +4082,19 @@ async def list_users(
 
 
 
+
+
+
+
             )
+
+
+
+
+
+
+
+
 
 
 
@@ -2058,11 +4110,27 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
                 query["$or"] = [
 
 
 
+
+
+
+
                     {
+
+
+
+
 
 
 
@@ -2070,7 +4138,15 @@ async def list_users(
 
 
 
+
+
+
+
                             "$regex": clean_search,
+
+
+
+
 
 
 
@@ -2078,11 +4154,23 @@ async def list_users(
 
 
 
+
+
+
+
                         }
 
 
 
+
+
+
+
                     },
+
+
+
+
 
 
 
@@ -2090,7 +4178,15 @@ async def list_users(
 
 
 
+
+
+
+
                         "email": {
+
+
+
+
 
 
 
@@ -2098,7 +4194,15 @@ async def list_users(
 
 
 
+
+
+
+
                             "$options": "i",
+
+
+
+
 
 
 
@@ -2106,7 +4210,15 @@ async def list_users(
 
 
 
+
+
+
+
                     },
+
+
+
+
 
 
 
@@ -2118,7 +4230,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -2126,7 +4250,19 @@ async def list_users(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -2138,6 +4274,10 @@ async def list_users(
 
 
 
+
+
+
+
             query["role"] = role
 
 
@@ -2146,7 +4286,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -2154,7 +4306,19 @@ async def list_users(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -2166,6 +4330,10 @@ async def list_users(
 
 
 
+
+
+
+
             query["is_active"] = is_active
 
 
@@ -2174,7 +4342,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -2182,7 +4362,19 @@ async def list_users(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -2194,11 +4386,23 @@ async def list_users(
 
 
 
+
+
+
+
             query["email_verified"] = (
 
 
 
+
+
+
+
                 email_verified
+
+
+
+
 
 
 
@@ -2210,7 +4414,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
 
 
 
@@ -2218,7 +4434,19 @@ async def list_users(
 
 
 
+
+
+
+
         # ----------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -2230,7 +4458,15 @@ async def list_users(
 
 
 
+
+
+
+
             users_collection
+
+
+
+
 
 
 
@@ -2238,7 +4474,19 @@ async def list_users(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2250,7 +4498,15 @@ async def list_users(
 
 
 
+
+
+
+
             (page - 1)
+
+
+
+
 
 
 
@@ -2258,7 +4514,19 @@ async def list_users(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2270,7 +4538,15 @@ async def list_users(
 
 
 
+
+
+
+
             users_collection
+
+
+
+
 
 
 
@@ -2278,7 +4554,15 @@ async def list_users(
 
 
 
+
+
+
+
             .sort(
+
+
+
+
 
 
 
@@ -2286,7 +4570,15 @@ async def list_users(
 
 
 
+
+
+
+
                 -1,
+
+
+
+
 
 
 
@@ -2294,7 +4586,15 @@ async def list_users(
 
 
 
+
+
+
+
             .skip(skip)
+
+
+
+
 
 
 
@@ -2302,7 +4602,19 @@ async def list_users(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2314,11 +4626,23 @@ async def list_users(
 
 
 
+
+
+
+
             serialize_admin_user(user)
 
 
 
+
+
+
+
             for user in cursor
+
+
+
+
 
 
 
@@ -2330,7 +4654,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         total_pages = (
+
+
+
+
 
 
 
@@ -2338,7 +4674,15 @@ async def list_users(
 
 
 
+
+
+
+
             // limit
+
+
+
+
 
 
 
@@ -2350,7 +4694,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         return {
+
+
+
+
 
 
 
@@ -2358,7 +4714,15 @@ async def list_users(
 
 
 
+
+
+
+
             "users": users,
+
+
+
+
 
 
 
@@ -2366,7 +4730,15 @@ async def list_users(
 
 
 
+
+
+
+
                 "page": page,
+
+
+
+
 
 
 
@@ -2374,7 +4746,15 @@ async def list_users(
 
 
 
+
+
+
+
                 "total": total,
+
+
+
+
 
 
 
@@ -2382,7 +4762,15 @@ async def list_users(
 
 
 
+
+
+
+
                 "has_previous": page > 1,
+
+
+
+
 
 
 
@@ -2390,11 +4778,27 @@ async def list_users(
 
 
 
+
+
+
+
             },
 
 
 
+
+
+
+
         }
+
+
+
+
+
+
+
+
 
 
 
@@ -2410,7 +4814,19 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
         print(
+
+
+
+
 
 
 
@@ -2418,11 +4834,27 @@ async def list_users(
 
 
 
+
+
+
+
             error,
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2434,11 +4866,23 @@ async def list_users(
 
 
 
+
+
+
+
             status_code=500,
 
 
 
+
+
+
+
             detail="Unable to load users.",
+
+
+
+
 
 
 
@@ -2454,7 +4898,23 @@ async def list_users(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -2462,7 +4922,19 @@ async def list_users(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -2474,7 +4946,15 @@ async def list_users(
 
 
 
+
+
+
+
     "/users/{user_id}",
+
+
+
+
 
 
 
@@ -2482,7 +4962,15 @@ async def list_users(
 
 
 
+
+
+
+
 )
+
+
+
+
 
 
 
@@ -2490,11 +4978,23 @@ async def get_user_details(
 
 
 
+
+
+
+
     user_id: str,
 
 
 
+
+
+
+
     admin=Depends(require_admin),
+
+
+
+
 
 
 
@@ -2506,7 +5006,19 @@ async def get_user_details(
 
 
 
+
+
+
+
+
+
+
+
     object_id = object_id_from_string(
+
+
+
+
 
 
 
@@ -2514,7 +5026,19 @@ async def get_user_details(
 
 
 
+
+
+
+
     )
+
+
+
+
+
+
+
+
 
 
 
@@ -2530,7 +5054,19 @@ async def get_user_details(
 
 
 
+
+
+
+
+
+
+
+
         user = (
+
+
+
+
 
 
 
@@ -2538,7 +5074,15 @@ async def get_user_details(
 
 
 
+
+
+
+
                 {
+
+
+
+
 
 
 
@@ -2546,7 +5090,15 @@ async def get_user_details(
 
 
 
+
+
+
+
                 }
+
+
+
+
 
 
 
@@ -2554,7 +5106,19 @@ async def get_user_details(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2570,7 +5134,19 @@ async def get_user_details(
 
 
 
+
+
+
+
+
+
+
+
             raise HTTPException(
+
+
+
+
 
 
 
@@ -2578,7 +5154,15 @@ async def get_user_details(
 
 
 
+
+
+
+
                 detail="User not found.",
+
+
+
+
 
 
 
@@ -2590,7 +5174,19 @@ async def get_user_details(
 
 
 
+
+
+
+
+
+
+
+
         return {
+
+
+
+
 
 
 
@@ -2598,7 +5194,15 @@ async def get_user_details(
 
 
 
+
+
+
+
             "user": (
+
+
+
+
 
 
 
@@ -2606,7 +5210,15 @@ async def get_user_details(
 
 
 
+
+
+
+
                     user
+
+
+
+
 
 
 
@@ -2614,7 +5226,15 @@ async def get_user_details(
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -2626,11 +5246,31 @@ async def get_user_details(
 
 
 
+
+
+
+
+
+
+
+
     except HTTPException:
 
 
 
+
+
+
+
         raise
+
+
+
+
+
+
+
+
 
 
 
@@ -2646,7 +5286,19 @@ async def get_user_details(
 
 
 
+
+
+
+
+
+
+
+
         print(
+
+
+
+
 
 
 
@@ -2654,11 +5306,27 @@ async def get_user_details(
 
 
 
+
+
+
+
             error,
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2670,11 +5338,23 @@ async def get_user_details(
 
 
 
+
+
+
+
             status_code=500,
 
 
 
+
+
+
+
             detail="Unable to load user.",
+
+
+
+
 
 
 
@@ -2690,7 +5370,23 @@ async def get_user_details(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -2698,7 +5394,19 @@ async def get_user_details(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -2710,7 +5418,15 @@ async def get_user_details(
 
 
 
+
+
+
+
     "/users/{user_id}/role",
+
+
+
+
 
 
 
@@ -2718,7 +5434,15 @@ async def get_user_details(
 
 
 
+
+
+
+
 )
+
+
+
+
 
 
 
@@ -2726,7 +5450,15 @@ async def update_user_role(
 
 
 
+
+
+
+
     user_id: str,
+
+
+
+
 
 
 
@@ -2734,7 +5466,15 @@ async def update_user_role(
 
 
 
+
+
+
+
     admin=Depends(require_admin),
+
+
+
+
 
 
 
@@ -2746,11 +5486,27 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
     object_id = object_id_from_string(
 
 
 
+
+
+
+
         user_id
+
+
+
+
 
 
 
@@ -2762,7 +5518,19 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
     # --------------------------------------------------------
+
+
+
+
 
 
 
@@ -2770,7 +5538,19 @@ async def update_user_role(
 
 
 
+
+
+
+
     # --------------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -2782,11 +5562,23 @@ async def update_user_role(
 
 
 
+
+
+
+
         object_id == admin["_id"]
 
 
 
+
+
+
+
         and request.role != "admin"
+
+
+
+
 
 
 
@@ -2798,7 +5590,19 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
         raise HTTPException(
+
+
+
+
 
 
 
@@ -2806,7 +5610,15 @@ async def update_user_role(
 
 
 
+
+
+
+
             detail=(
+
+
+
+
 
 
 
@@ -2814,11 +5626,27 @@ async def update_user_role(
 
 
 
+
+
+
+
             ),
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2834,7 +5662,19 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
         user = (
+
+
+
+
 
 
 
@@ -2842,7 +5682,15 @@ async def update_user_role(
 
 
 
+
+
+
+
                 {
+
+
+
+
 
 
 
@@ -2850,7 +5698,15 @@ async def update_user_role(
 
 
 
+
+
+
+
                 }
+
+
+
+
 
 
 
@@ -2858,7 +5714,19 @@ async def update_user_role(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2874,7 +5742,19 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
             raise HTTPException(
+
+
+
+
 
 
 
@@ -2882,7 +5762,15 @@ async def update_user_role(
 
 
 
+
+
+
+
                 detail="User not found.",
+
+
+
+
 
 
 
@@ -2894,11 +5782,27 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
         users_collection.update_one(
 
 
 
+
+
+
+
             {
+
+
+
+
 
 
 
@@ -2906,7 +5810,15 @@ async def update_user_role(
 
 
 
+
+
+
+
             },
+
+
+
+
 
 
 
@@ -2914,7 +5826,15 @@ async def update_user_role(
 
 
 
+
+
+
+
                 "$set": {
+
+
+
+
 
 
 
@@ -2922,7 +5842,15 @@ async def update_user_role(
 
 
 
+
+
+
+
                     "updated_at": utc_now(),
+
+
+
+
 
 
 
@@ -2930,11 +5858,27 @@ async def update_user_role(
 
 
 
+
+
+
+
             },
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -2946,7 +5890,15 @@ async def update_user_role(
 
 
 
+
+
+
+
             users_collection.find_one(
+
+
+
+
 
 
 
@@ -2954,7 +5906,15 @@ async def update_user_role(
 
 
 
+
+
+
+
                     "_id": object_id
+
+
+
+
 
 
 
@@ -2962,7 +5922,15 @@ async def update_user_role(
 
 
 
+
+
+
+
             )
+
+
+
+
 
 
 
@@ -2974,7 +5942,19 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
         return {
+
+
+
+
 
 
 
@@ -2982,7 +5962,15 @@ async def update_user_role(
 
 
 
+
+
+
+
             "message": (
+
+
+
+
 
 
 
@@ -2990,11 +5978,23 @@ async def update_user_role(
 
 
 
+
+
+
+
                 f"{request.role}."
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -3002,7 +6002,15 @@ async def update_user_role(
 
 
 
+
+
+
+
                 serialize_admin_user(
+
+
+
+
 
 
 
@@ -3010,11 +6018,23 @@ async def update_user_role(
 
 
 
+
+
+
+
                 )
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -3026,11 +6046,31 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
     except HTTPException:
 
 
 
+
+
+
+
         raise
+
+
+
+
+
+
+
+
 
 
 
@@ -3046,7 +6086,19 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
         print(
+
+
+
+
 
 
 
@@ -3054,11 +6106,27 @@ async def update_user_role(
 
 
 
+
+
+
+
             error,
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3070,7 +6138,15 @@ async def update_user_role(
 
 
 
+
+
+
+
             status_code=500,
+
+
+
+
 
 
 
@@ -3078,11 +6154,23 @@ async def update_user_role(
 
 
 
+
+
+
+
                 "Unable to update user role."
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -3098,7 +6186,23 @@ async def update_user_role(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -3106,7 +6210,19 @@ async def update_user_role(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -3118,7 +6234,15 @@ async def update_user_role(
 
 
 
+
+
+
+
     "/users/{user_id}/status",
+
+
+
+
 
 
 
@@ -3126,7 +6250,15 @@ async def update_user_role(
 
 
 
+
+
+
+
 )
+
+
+
+
 
 
 
@@ -3134,7 +6266,15 @@ async def update_user_status(
 
 
 
+
+
+
+
     user_id: str,
+
+
+
+
 
 
 
@@ -3142,7 +6282,15 @@ async def update_user_status(
 
 
 
+
+
+
+
     admin=Depends(require_admin),
+
+
+
+
 
 
 
@@ -3154,11 +6302,27 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
     object_id = object_id_from_string(
 
 
 
+
+
+
+
         user_id
+
+
+
+
 
 
 
@@ -3170,7 +6334,19 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
     # --------------------------------------------------------
+
+
+
+
 
 
 
@@ -3178,7 +6354,19 @@ async def update_user_status(
 
 
 
+
+
+
+
     # --------------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -3190,11 +6378,23 @@ async def update_user_status(
 
 
 
+
+
+
+
         object_id == admin["_id"]
 
 
 
+
+
+
+
         and request.is_active is False
+
+
+
+
 
 
 
@@ -3206,7 +6406,19 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
         raise HTTPException(
+
+
+
+
 
 
 
@@ -3214,7 +6426,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             detail=(
+
+
+
+
 
 
 
@@ -3222,11 +6442,27 @@ async def update_user_status(
 
 
 
+
+
+
+
             ),
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3242,7 +6478,19 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
         user = (
+
+
+
+
 
 
 
@@ -3250,7 +6498,15 @@ async def update_user_status(
 
 
 
+
+
+
+
                 {
+
+
+
+
 
 
 
@@ -3258,7 +6514,15 @@ async def update_user_status(
 
 
 
+
+
+
+
                 }
+
+
+
+
 
 
 
@@ -3266,7 +6530,19 @@ async def update_user_status(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3282,7 +6558,19 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
             raise HTTPException(
+
+
+
+
 
 
 
@@ -3290,7 +6578,15 @@ async def update_user_status(
 
 
 
+
+
+
+
                 detail="User not found.",
+
+
+
+
 
 
 
@@ -3302,11 +6598,27 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
         users_collection.update_one(
 
 
 
+
+
+
+
             {
+
+
+
+
 
 
 
@@ -3314,7 +6626,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             },
+
+
+
+
 
 
 
@@ -3322,11 +6642,23 @@ async def update_user_status(
 
 
 
+
+
+
+
                 "$set": {
 
 
 
+
+
+
+
                     "is_active":
+
+
+
+
 
 
 
@@ -3338,7 +6670,19 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
                     "updated_at":
+
+
+
+
 
 
 
@@ -3346,7 +6690,15 @@ async def update_user_status(
 
 
 
+
+
+
+
                 }
+
+
+
+
 
 
 
@@ -3354,7 +6706,19 @@ async def update_user_status(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3366,7 +6730,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             users_collection.find_one(
+
+
+
+
 
 
 
@@ -3374,7 +6746,15 @@ async def update_user_status(
 
 
 
+
+
+
+
                     "_id": object_id
+
+
+
+
 
 
 
@@ -3382,11 +6762,27 @@ async def update_user_status(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3398,7 +6794,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             "enabled"
+
+
+
+
 
 
 
@@ -3406,7 +6810,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             else "disabled"
+
+
+
+
 
 
 
@@ -3418,7 +6830,19 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
         return {
+
+
+
+
 
 
 
@@ -3426,7 +6850,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             "message": (
+
+
+
+
 
 
 
@@ -3434,7 +6866,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -3442,7 +6882,15 @@ async def update_user_status(
 
 
 
+
+
+
+
                 serialize_admin_user(
+
+
+
+
 
 
 
@@ -3450,11 +6898,23 @@ async def update_user_status(
 
 
 
+
+
+
+
                 )
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -3466,11 +6926,31 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
     except HTTPException:
 
 
 
+
+
+
+
         raise
+
+
+
+
+
+
+
+
 
 
 
@@ -3486,7 +6966,19 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
         print(
+
+
+
+
 
 
 
@@ -3494,11 +6986,27 @@ async def update_user_status(
 
 
 
+
+
+
+
             error,
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3510,7 +7018,15 @@ async def update_user_status(
 
 
 
+
+
+
+
             status_code=500,
+
+
+
+
 
 
 
@@ -3518,11 +7034,23 @@ async def update_user_status(
 
 
 
+
+
+
+
                 "Unable to update user status."
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -3538,7 +7066,23 @@ async def update_user_status(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
+
+
+
+
 
 
 
@@ -3546,7 +7090,19 @@ async def update_user_status(
 
 
 
+
+
+
+
 # ============================================================
+
+
+
+
+
+
+
+
 
 
 
@@ -3558,7 +7114,15 @@ async def update_user_status(
 
 
 
+
+
+
+
     "/users/{user_id}",
+
+
+
+
 
 
 
@@ -3566,7 +7130,15 @@ async def update_user_status(
 
 
 
+
+
+
+
 )
+
+
+
+
 
 
 
@@ -3574,11 +7146,23 @@ async def delete_user(
 
 
 
+
+
+
+
     user_id: str,
 
 
 
+
+
+
+
     admin=Depends(require_admin),
+
+
+
+
 
 
 
@@ -3590,11 +7174,27 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
     object_id = object_id_from_string(
 
 
 
+
+
+
+
         user_id
+
+
+
+
 
 
 
@@ -3606,7 +7206,19 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
     # --------------------------------------------------------
+
+
+
+
 
 
 
@@ -3614,7 +7226,19 @@ async def delete_user(
 
 
 
+
+
+
+
     # --------------------------------------------------------
+
+
+
+
+
+
+
+
 
 
 
@@ -3630,7 +7254,19 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
         raise HTTPException(
+
+
+
+
 
 
 
@@ -3638,7 +7274,15 @@ async def delete_user(
 
 
 
+
+
+
+
             detail=(
+
+
+
+
 
 
 
@@ -3646,11 +7290,27 @@ async def delete_user(
 
 
 
+
+
+
+
             ),
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3666,7 +7326,19 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
         user = (
+
+
+
+
 
 
 
@@ -3674,7 +7346,15 @@ async def delete_user(
 
 
 
+
+
+
+
                 {
+
+
+
+
 
 
 
@@ -3682,7 +7362,15 @@ async def delete_user(
 
 
 
+
+
+
+
                 }
+
+
+
+
 
 
 
@@ -3690,7 +7378,19 @@ async def delete_user(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3706,7 +7406,19 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
             raise HTTPException(
+
+
+
+
 
 
 
@@ -3714,11 +7426,27 @@ async def delete_user(
 
 
 
+
+
+
+
                 detail="User not found.",
 
 
 
+
+
+
+
             )
+
+
+
+
+
+
+
+
 
 
 
@@ -3730,7 +7458,15 @@ async def delete_user(
 
 
 
+
+
+
+
             users_collection.delete_one(
+
+
+
+
 
 
 
@@ -3738,7 +7474,15 @@ async def delete_user(
 
 
 
+
+
+
+
                     "_id": object_id
+
+
+
+
 
 
 
@@ -3746,11 +7490,27 @@ async def delete_user(
 
 
 
+
+
+
+
             )
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3766,7 +7526,19 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
             raise HTTPException(
+
+
+
+
 
 
 
@@ -3774,7 +7546,15 @@ async def delete_user(
 
 
 
+
+
+
+
                 detail=(
+
+
+
+
 
 
 
@@ -3782,7 +7562,15 @@ async def delete_user(
 
 
 
+
+
+
+
                 ),
+
+
+
+
 
 
 
@@ -3794,7 +7582,19 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
         return {
+
+
+
+
 
 
 
@@ -3802,7 +7602,15 @@ async def delete_user(
 
 
 
+
+
+
+
             "message": (
+
+
+
+
 
 
 
@@ -3810,7 +7618,15 @@ async def delete_user(
 
 
 
+
+
+
+
             ),
+
+
+
+
 
 
 
@@ -3818,7 +7634,15 @@ async def delete_user(
 
 
 
+
+
+
+
                 "id": user_id,
+
+
+
+
 
 
 
@@ -3826,7 +7650,15 @@ async def delete_user(
 
 
 
+
+
+
+
                     "name",
+
+
+
+
 
 
 
@@ -3834,7 +7666,15 @@ async def delete_user(
 
 
 
+
+
+
+
                 ),
+
+
+
+
 
 
 
@@ -3842,7 +7682,15 @@ async def delete_user(
 
 
 
+
+
+
+
                     "email",
+
+
+
+
 
 
 
@@ -3850,11 +7698,23 @@ async def delete_user(
 
 
 
+
+
+
+
                 ),
 
 
 
+
+
+
+
             },
+
+
+
+
 
 
 
@@ -3866,7 +7726,19 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
     except HTTPException:
+
+
+
+
 
 
 
@@ -3878,7 +7750,23 @@ async def delete_user(
 
 
 
+
+
+
+
+
+
+
+
     except PyMongoError as error:
+
+
+
+
+
+
+
+
 
 
 
@@ -3890,7 +7778,15 @@ async def delete_user(
 
 
 
+
+
+
+
             "Admin delete user error:",
+
+
+
+
 
 
 
@@ -3898,7 +7794,19 @@ async def delete_user(
 
 
 
+
+
+
+
         )
+
+
+
+
+
+
+
+
 
 
 
@@ -3910,7 +7818,15 @@ async def delete_user(
 
 
 
+
+
+
+
             status_code=500,
+
+
+
+
 
 
 
@@ -3918,79 +7834,991 @@ async def delete_user(
 
 
 
+
+
+
+
         )
 
 
 
+
+
+
+
 # ============================================================
+
+
 
 # CONVERSATIONS
 
+
+
 # ============================================================
+
+
+
+
 
 
 
 def serialize_admin_conversation(document: dict) -> dict:
 
+
+
     responses = document.get("responses") or []
+
+
 
     successful = [r for r in responses if r.get("status") == "success"]
 
+
+
     failed = [r for r in responses if r.get("status") != "success"]
+
+
 
     times = []
 
+
+
     for response in successful:
+
+
 
         try:
 
+
+
             if response.get("response_time") is not None:
+
+
 
                 times.append(float(response["response_time"]))
 
+
+
         except (TypeError, ValueError):
+
+
 
             pass
 
 
 
+
+
+
+
     best = document.get("best_response") or {}
+
+
 
     return {
 
+
+
         "id": str(document["_id"]),
+
+
+
+        "user_id": str(document.get("user_id") or ""),
+
+
+
+        "prompt": document.get("prompt") or "",
+
+
+
+        "interaction_type": document.get("interaction_type") or "comparison",
+
+
+
+        "mode": document.get("mode") or "",
+
+
+
+        "models_requested": document.get("models_requested", len(responses)),
+
+
+
+        "models_compared": document.get("models_compared", len(successful)),
+
+
+
+        "successful_responses": len(successful),
+
+
+
+        "failed_responses": len(failed),
+
+
+
+        "average_response_time": round(sum(times) / len(times), 3) if times else 0,
+
+
+
+        "winner": {
+
+
+
+            "model": best.get("model"),
+
+
+
+            "model_id": best.get("model_id"),
+
+
+
+            "overall_score": best.get("overall_score"),
+
+
+
+            "response_time": best.get("response_time"),
+
+
+
+        },
+
+
+
+        "evaluation_method": document.get("evaluation_method"),
+
+
+
+        "created_at": serialize_datetime(document.get("created_at")),
+
+
+
+    }
+
+
+
+
+
+
+
+
+
+
+
+def admin_conversation_user(user_id):
+
+
+
+    if not user_id:
+
+
+
+        return None
+
+
+
+    try:
+
+
+
+        user = users_collection.find_one(
+
+
+
+            {"_id": ObjectId(str(user_id))},
+
+
+
+            {"name": 1, "email": 1, "role": 1, "avatar_url": 1},
+
+
+
+        )
+
+
+
+    except Exception:
+
+
+
+        return None
+
+
+
+    if not user:
+
+
+
+        return None
+
+
+
+    return {
+
+
+
+        "id": str(user["_id"]),
+
+
+
+        "name": user.get("name"),
+
+
+
+        "email": user.get("email"),
+
+
+
+        "role": user.get("role", "user"),
+
+
+
+        "avatar_url": user.get("avatar_url"),
+
+
+
+    }
+
+
+
+
+
+
+
+
+
+
+
+@router.get("/conversations/stats", summary="Conversation Statistics")
+
+
+
+async def get_conversation_stats(admin=Depends(require_admin)):
+
+
+
+    try:
+
+
+
+        total = history_collection.count_documents({})
+
+
+
+        comparisons = history_collection.count_documents({
+
+
+
+            "$or": [
+
+
+
+                {"interaction_type": "comparison"},
+
+
+
+                {"interaction_type": {"$exists": False}},
+
+
+
+            ]
+
+
+
+        })
+
+
+
+        chats = history_collection.count_documents({"interaction_type": "chat"})
+
+
+
+        pipeline = [
+
+
+
+            {"$unwind": "$responses"},
+
+
+
+            {"$group": {
+
+
+
+                "_id": None,
+
+
+
+                "total_responses": {"$sum": 1},
+
+
+
+                "successful_responses": {"$sum": {"$cond": [
+
+
+
+                    {"$eq": ["$responses.status", "success"]}, 1, 0
+
+
+
+                ]}},
+
+
+
+                "failed_responses": {"$sum": {"$cond": [
+
+
+
+                    {"$eq": ["$responses.status", "success"]}, 0, 1
+
+
+
+                ]}},
+
+
+
+                "average_response_time": {"$avg": {"$cond": [
+
+
+
+                    {"$eq": ["$responses.status", "success"]},
+
+
+
+                    "$responses.response_time", None
+
+
+
+                ]}},
+
+
+
+            }},
+
+
+
+        ]
+
+
+
+        rows = list(history_collection.aggregate(pipeline))
+
+
+
+        stats = rows[0] if rows else {}
+
+
+
+        return {
+
+
+
+            "status": "success",
+
+
+
+            "total": total,
+
+
+
+            "comparisons": comparisons,
+
+
+
+            "chats": chats,
+
+
+
+            "successful_responses": stats.get("successful_responses", 0),
+
+
+
+            "failed_responses": stats.get("failed_responses", 0),
+
+
+
+            "total_responses": stats.get("total_responses", 0),
+
+
+
+            "average_response_time": round(stats.get("average_response_time", 0) or 0, 3),
+
+
+
+        }
+
+
+
+    except PyMongoError as error:
+
+
+
+        print("Admin conversation stats error:", error)
+
+
+
+        raise HTTPException(status_code=500, detail="Unable to load conversation statistics.")
+
+
+
+
+
+
+
+
+
+
+
+@router.get("/conversations", summary="List Conversations")
+
+
+
+async def get_admin_conversations(
+
+
+
+    page: int = Query(default=1, ge=1),
+
+
+
+    limit: int = Query(default=20, ge=1, le=100),
+
+
+
+    search: str | None = Query(default=None, max_length=200),
+
+
+
+    interaction_type: str | None = Query(default=None),
+
+
+
+    mode: str | None = Query(default=None),
+
+
+
+    model: str | None = Query(default=None),
+
+
+
+    admin=Depends(require_admin),
+
+
+
+):
+
+
+
+    try:
+
+
+
+        query = {}
+
+
+
+        if search and search.strip():
+
+
+
+            s = search.strip()
+
+
+
+            query["$or"] = [
+
+
+
+                {"prompt": {"$regex": s, "$options": "i"}},
+
+
+
+                {"responses.model": {"$regex": s, "$options": "i"}},
+
+
+
+                {"responses.model_id": {"$regex": s, "$options": "i"}},
+
+
+
+            ]
+
+
+
+        if interaction_type and interaction_type != "all":
+
+
+
+            query["interaction_type"] = interaction_type
+
+
+
+        if mode and mode != "all":
+
+
+
+            query["mode"] = mode
+
+
+
+        if model and model != "all":
+
+
+
+            query["responses.model_id"] = model
+
+
+
+
+
+
+
+        total = history_collection.count_documents(query)
+
+
+
+        total_pages = math.ceil(total / limit) if total else 0
+
+
+
+        cursor = (
+
+
+
+            history_collection.find(query)
+
+
+
+            .sort("created_at", -1)
+
+
+
+            .skip((page - 1) * limit)
+
+
+
+            .limit(limit)
+
+
+
+        )
+
+
+
+        conversations = []
+
+
+
+        for document in cursor:
+
+
+
+            item = serialize_admin_conversation(document)
+
+
+
+            item["user"] = admin_conversation_user(document.get("user_id"))
+
+
+
+            conversations.append(item)
+
+
+
+
+
+
+
+        return {
+
+
+
+            "status": "success",
+
+
+
+            "conversations": conversations,
+
+
+
+            "pagination": {
+
+
+
+                "page": page,
+
+
+
+                "limit": limit,
+
+
+
+                "total": total,
+
+
+
+                "total_pages": total_pages,
+
+
+
+                "has_previous": page > 1,
+
+
+
+                "has_next": page < total_pages,
+
+
+
+            },
+
+
+
+        }
+
+
+
+    except PyMongoError as error:
+
+
+
+        print("Admin conversations error:", error)
+
+
+
+        raise HTTPException(status_code=500, detail="Unable to load conversations.")
+
+
+
+
+
+
+
+
+
+
+
+@router.get("/conversations/{conversation_id}", summary="Get Conversation Details")
+
+
+
+async def get_admin_conversation(conversation_id: str, admin=Depends(require_admin)):
+
+
+
+    try:
+
+
+
+        object_id = ObjectId(conversation_id)
+
+
+
+    except Exception:
+
+
+
+        raise HTTPException(status_code=400, detail="Invalid conversation ID.")
+
+
+
+
+
+
+
+    try:
+
+
+
+        document = history_collection.find_one({"_id": object_id})
+
+
+
+        if not document:
+
+
+
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+
+
+
+
+
+
+
+        responses = []
+
+
+
+        for r in document.get("responses", []):
+
+
+
+            responses.append({
+
+
+
+                "model": r.get("model"),
+
+
+
+                "model_id": r.get("model_id"),
+
+
+
+                "status": r.get("status"),
+
+
+
+                "response": r.get("response"),
+
+
+
+                "response_time": r.get("response_time"),
+
+
+
+                "word_count": r.get("word_count"),
+
+
+
+                "scores": r.get("scores"),
+
+
+
+                "overall_score": r.get("overall_score"),
+
+
+
+                "rank": r.get("rank"),
+
+
+
+                "error": r.get("error"),
+
+
+
+            })
+
+
+
+
+
+
+
+        return {
+
+
+
+            "status": "success",
+
+
+
+            "conversation": {
+
+
+
+                "id": str(document["_id"]),
+
+
+
+                "user_id": str(document.get("user_id") or ""),
+
+
+
+                "user": admin_conversation_user(document.get("user_id")),
+
+
+
+                "prompt": document.get("prompt", ""),
+
+
+
+                "interaction_type": document.get("interaction_type", "comparison"),
+
+
+
+                "mode": document.get("mode", ""),
+
+
+
+                "models_requested": document.get("models_requested", len(responses)),
+
+
+
+                "models_compared": document.get("models_compared", 0),
+
+
+
+                "responses": responses,
+
+
+
+                "best_response": document.get("best_response"),
+
+
+
+                "evaluation_method": document.get("evaluation_method"),
+
+
+
+                "created_at": serialize_datetime(document.get("created_at")),
+
+
+
+            },
+
+
+
+        }
+
+
+
+    except HTTPException:
+
+
+
+        raise
+
+
+
+    except PyMongoError as error:
+
+
+
+        print("Admin get conversation error:", error)
+
+
+
+        raise HTTPException(status_code=500, detail="Unable to load conversation.")
+
+
+
+
+
+
+
+
+
+
+
+@router.delete("/conversations/{conversation_id}", summary="Delete Conversation")
+
+
+
+async def delete_admin_conversation(conversation_id: str, admin=Depends(require_admin)):
+
+
+
+    try:
+
+
+
+        object_id = ObjectId(conversation_id)
+
+
+
+    except Exception:
+
+
+
+        raise HTTPException(status_code=400, detail="Invalid conversation ID.")
+
+
+
+
+
+
+
+    try:
+
+
+
+        result = history_collection.delete_one({"_id": object_id})
+
+
+
+        if result.deleted_count == 0:
+
+
+
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+
+
+
+        return {
+
+
+
+            "status": "success",
+
+
+
+            "message": "Conversation deleted successfully.",
+
+
+
+            "conversation_id": conversation_id,
+
+
+
+        }
+
+
+
+    except HTTPException:
+
+
+
+        raise
+
+
+
+    except PyMongoError as error:
+
+
+
+        print("Admin delete conversation error:", error)
+
+
+
+        raise HTTPException(status_code=500, detail="Unable to delete conversation.")
+
+
+
+# ============================================================
+
+# ADMIN - IMAGE MANAGEMENT
+
+# ============================================================
+
+
+
+def serialize_admin_image(document: dict) -> dict:
+
+    """Serialize an AI-generated image for the admin dashboard."""
+
+    return {
+
+        "id": str(document.get("_id", "")),
 
         "user_id": str(document.get("user_id") or ""),
 
         "prompt": document.get("prompt") or "",
 
-        "interaction_type": document.get("interaction_type") or "comparison",
+        "image_url": document.get("image_url") or "",
 
-        "mode": document.get("mode") or "",
+        "model": (
 
-        "models_requested": document.get("models_requested", len(responses)),
+            document.get("model")
 
-        "models_compared": document.get("models_compared", len(successful)),
+            or document.get("model_name")
 
-        "successful_responses": len(successful),
+            or document.get("provider")
 
-        "failed_responses": len(failed),
+            or "Image model"
 
-        "average_response_time": round(sum(times) / len(times), 3) if times else 0,
+        ),
 
-        "winner": {
+        "width": document.get("width"),
 
-            "model": best.get("model"),
-
-            "model_id": best.get("model_id"),
-
-            "overall_score": best.get("overall_score"),
-
-            "response_time": best.get("response_time"),
-
-        },
-
-        "evaluation_method": document.get("evaluation_method"),
+        "height": document.get("height"),
 
         "created_at": serialize_datetime(document.get("created_at")),
 
@@ -4000,7 +8828,7 @@ def serialize_admin_conversation(document: dict) -> dict:
 
 
 
-def admin_conversation_user(user_id):
+def admin_image_user(user_id):
 
     if not user_id:
 
@@ -4042,111 +8870,15 @@ def admin_conversation_user(user_id):
 
 
 
-@router.get("/conversations/stats", summary="Conversation Statistics")
+@router.get("/images", summary="List Generated Images")
 
-async def get_conversation_stats(admin=Depends(require_admin)):
-
-    try:
-
-        total = history_collection.count_documents({})
-
-        comparisons = history_collection.count_documents({
-
-            "$or": [
-
-                {"interaction_type": "comparison"},
-
-                {"interaction_type": {"$exists": False}},
-
-            ]
-
-        })
-
-        chats = history_collection.count_documents({"interaction_type": "chat"})
-
-        pipeline = [
-
-            {"$unwind": "$responses"},
-
-            {"$group": {
-
-                "_id": None,
-
-                "total_responses": {"$sum": 1},
-
-                "successful_responses": {"$sum": {"$cond": [
-
-                    {"$eq": ["$responses.status", "success"]}, 1, 0
-
-                ]}},
-
-                "failed_responses": {"$sum": {"$cond": [
-
-                    {"$eq": ["$responses.status", "success"]}, 0, 1
-
-                ]}},
-
-                "average_response_time": {"$avg": {"$cond": [
-
-                    {"$eq": ["$responses.status", "success"]},
-
-                    "$responses.response_time", None
-
-                ]}},
-
-            }},
-
-        ]
-
-        rows = list(history_collection.aggregate(pipeline))
-
-        stats = rows[0] if rows else {}
-
-        return {
-
-            "status": "success",
-
-            "total": total,
-
-            "comparisons": comparisons,
-
-            "chats": chats,
-
-            "successful_responses": stats.get("successful_responses", 0),
-
-            "failed_responses": stats.get("failed_responses", 0),
-
-            "total_responses": stats.get("total_responses", 0),
-
-            "average_response_time": round(stats.get("average_response_time", 0) or 0, 3),
-
-        }
-
-    except PyMongoError as error:
-
-        print("Admin conversation stats error:", error)
-
-        raise HTTPException(status_code=500, detail="Unable to load conversation statistics.")
-
-
-
-
-
-@router.get("/conversations", summary="List Conversations")
-
-async def get_admin_conversations(
+async def get_admin_images(
 
     page: int = Query(default=1, ge=1),
 
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=12, ge=1, le=100),
 
     search: str | None = Query(default=None, max_length=200),
-
-    interaction_type: str | None = Query(default=None),
-
-    mode: str | None = Query(default=None),
-
-    model: str | None = Query(default=None),
 
     admin=Depends(require_admin),
 
@@ -4164,33 +8896,23 @@ async def get_admin_conversations(
 
                 {"prompt": {"$regex": s, "$options": "i"}},
 
-                {"responses.model": {"$regex": s, "$options": "i"}},
+                {"model": {"$regex": s, "$options": "i"}},
 
-                {"responses.model_id": {"$regex": s, "$options": "i"}},
+                {"model_name": {"$regex": s, "$options": "i"}},
+
+                {"provider": {"$regex": s, "$options": "i"}},
 
             ]
 
-        if interaction_type and interaction_type != "all":
-
-            query["interaction_type"] = interaction_type
-
-        if mode and mode != "all":
-
-            query["mode"] = mode
-
-        if model and model != "all":
-
-            query["responses.model_id"] = model
 
 
-
-        total = history_collection.count_documents(query)
+        total = image_history_collection.count_documents(query)
 
         total_pages = math.ceil(total / limit) if total else 0
 
         cursor = (
 
-            history_collection.find(query)
+            image_history_collection.find(query)
 
             .sort("created_at", -1)
 
@@ -4200,15 +8922,17 @@ async def get_admin_conversations(
 
         )
 
-        conversations = []
+
+
+        images = []
 
         for document in cursor:
 
-            item = serialize_admin_conversation(document)
+            item = serialize_admin_image(document)
 
-            item["user"] = admin_conversation_user(document.get("user_id"))
+            item["user"] = admin_image_user(document.get("user_id"))
 
-            conversations.append(item)
+            images.append(item)
 
 
 
@@ -4216,7 +8940,7 @@ async def get_admin_conversations(
 
             "status": "success",
 
-            "conversations": conversations,
+            "images": images,
 
             "pagination": {
 
@@ -4230,7 +8954,7 @@ async def get_admin_conversations(
 
                 "has_previous": page > 1,
 
-                "has_next": page < total_pages,
+                "has_next": page < total_pages if total_pages else False,
 
             },
 
@@ -4238,101 +8962,43 @@ async def get_admin_conversations(
 
     except PyMongoError as error:
 
-        print("Admin conversations error:", error)
+        print("Admin images error:", error)
 
-        raise HTTPException(status_code=500, detail="Unable to load conversations.")
-
-
+        raise HTTPException(status_code=500, detail="Unable to load generated images.")
 
 
 
-@router.get("/conversations/{conversation_id}", summary="Get Conversation Details")
 
-async def get_admin_conversation(conversation_id: str, admin=Depends(require_admin)):
+
+@router.get("/images/{image_id}", summary="Get Generated Image")
+
+async def get_admin_image(image_id: str, admin=Depends(require_admin)):
 
     try:
 
-        object_id = ObjectId(conversation_id)
+        object_id = ObjectId(image_id)
 
     except Exception:
 
-        raise HTTPException(status_code=400, detail="Invalid conversation ID.")
+        raise HTTPException(status_code=400, detail="Invalid image ID.")
 
 
 
     try:
 
-        document = history_collection.find_one({"_id": object_id})
+        document = image_history_collection.find_one({"_id": object_id})
 
         if not document:
 
-            raise HTTPException(status_code=404, detail="Conversation not found.")
+            raise HTTPException(status_code=404, detail="Generated image not found.")
 
 
 
-        responses = []
+        image = serialize_admin_image(document)
 
-        for r in document.get("responses", []):
+        image["user"] = admin_image_user(document.get("user_id"))
 
-            responses.append({
-
-                "model": r.get("model"),
-
-                "model_id": r.get("model_id"),
-
-                "status": r.get("status"),
-
-                "response": r.get("response"),
-
-                "response_time": r.get("response_time"),
-
-                "word_count": r.get("word_count"),
-
-                "scores": r.get("scores"),
-
-                "overall_score": r.get("overall_score"),
-
-                "rank": r.get("rank"),
-
-                "error": r.get("error"),
-
-            })
-
-
-
-        return {
-
-            "status": "success",
-
-            "conversation": {
-
-                "id": str(document["_id"]),
-
-                "user_id": str(document.get("user_id") or ""),
-
-                "user": admin_conversation_user(document.get("user_id")),
-
-                "prompt": document.get("prompt", ""),
-
-                "interaction_type": document.get("interaction_type", "comparison"),
-
-                "mode": document.get("mode", ""),
-
-                "models_requested": document.get("models_requested", len(responses)),
-
-                "models_compared": document.get("models_compared", 0),
-
-                "responses": responses,
-
-                "best_response": document.get("best_response"),
-
-                "evaluation_method": document.get("evaluation_method"),
-
-                "created_at": serialize_datetime(document.get("created_at")),
-
-            },
-
-        }
+        return {"status": "success", "image": image}
 
     except HTTPException:
 
@@ -4340,43 +9006,59 @@ async def get_admin_conversation(conversation_id: str, admin=Depends(require_adm
 
     except PyMongoError as error:
 
-        print("Admin get conversation error:", error)
+        print("Admin get image error:", error)
 
-        raise HTTPException(status_code=500, detail="Unable to load conversation.")
-
-
+        raise HTTPException(status_code=500, detail="Unable to load generated image.")
 
 
 
-@router.delete("/conversations/{conversation_id}", summary="Delete Conversation")
 
-async def delete_admin_conversation(conversation_id: str, admin=Depends(require_admin)):
+
+@router.delete("/images/{image_id}", summary="Delete Generated Image")
+
+async def delete_admin_image(image_id: str, admin=Depends(require_admin)):
 
     try:
 
-        object_id = ObjectId(conversation_id)
+        object_id = ObjectId(image_id)
 
     except Exception:
 
-        raise HTTPException(status_code=400, detail="Invalid conversation ID.")
+        raise HTTPException(status_code=400, detail="Invalid image ID.")
 
 
 
     try:
 
-        result = history_collection.delete_one({"_id": object_id})
+        document = image_history_collection.find_one({"_id": object_id})
 
-        if result.deleted_count == 0:
+        if not document:
 
-            raise HTTPException(status_code=404, detail="Conversation not found.")
+            raise HTTPException(status_code=404, detail="Generated image not found.")
+
+
+
+        result = image_history_collection.delete_one({"_id": object_id})
+
+        if result.deleted_count != 1:
+
+            raise HTTPException(
+
+                status_code=500,
+
+                detail="Generated image could not be deleted.",
+
+            )
+
+
 
         return {
 
             "status": "success",
 
-            "message": "Conversation deleted successfully.",
+            "message": "Generated image deleted successfully.",
 
-            "conversation_id": conversation_id,
+            "image_id": image_id,
 
         }
 
@@ -4386,90 +9068,155 @@ async def delete_admin_conversation(conversation_id: str, admin=Depends(require_
 
     except PyMongoError as error:
 
-        print("Admin delete conversation error:", error)
+        print("Admin delete image error:", error)
 
-        raise HTTPException(status_code=500, detail="Unable to delete conversation.")
+        raise HTTPException(status_code=500, detail="Unable to delete generated image.")
 
 # ============================================================
-# ADMIN - IMAGE MANAGEMENT
+# ADMIN - WEB SEARCH MONITORING
 # ============================================================
 
-def serialize_admin_image(document: dict) -> dict:
-    """Serialize an AI-generated image for the admin dashboard."""
+def serialize_admin_web_search(document: dict) -> dict:
+    """Serialize web-search activity embedded in a history document."""
+    web_search = document.get("web_search") or {}
+    results = web_search.get("results") or document.get("sources") or []
+
     return {
         "id": str(document.get("_id", "")),
         "user_id": str(document.get("user_id") or ""),
         "prompt": document.get("prompt") or "",
-        "image_url": document.get("image_url") or "",
-        "model": (
-            document.get("model")
-            or document.get("model_name")
-            or document.get("provider")
-            or "Image model"
-        ),
-        "width": document.get("width"),
-        "height": document.get("height"),
+        "interaction_type": document.get("interaction_type") or "comparison",
+        "mode": document.get("mode") or "",
+        "enabled": bool(web_search.get("enabled")),
+        "status": web_search.get("status") or "unknown",
+        "provider": web_search.get("provider"),
+        "query": web_search.get("query") or "",
+        "result_count": web_search.get("result_count", len(results)),
         "created_at": serialize_datetime(document.get("created_at")),
     }
 
 
-def admin_image_user(user_id):
-    if not user_id:
-        return None
+@router.get("/web-search/stats", summary="Web Search Statistics")
+async def get_admin_web_search_stats(admin=Depends(require_admin)):
     try:
-        user = users_collection.find_one(
-            {"_id": ObjectId(str(user_id))},
-            {"name": 1, "email": 1, "role": 1, "avatar_url": 1},
+        base_query = {"web_search.enabled": True}
+
+        total = history_collection.count_documents(base_query)
+        successful = history_collection.count_documents({
+            **base_query,
+            "web_search.status": {
+                "$in": ["success", "successful", "completed", "ok"]
+            },
+        })
+        failed = history_collection.count_documents({
+            **base_query,
+            "web_search.status": {
+                "$in": ["failed", "error", "unavailable"]
+            },
+        })
+
+        result_pipeline = [
+            {"$match": base_query},
+            {
+                "$group": {
+                    "_id": None,
+                    "total_results": {
+                        "$sum": {"$ifNull": ["$web_search.result_count", 0]}
+                    },
+                    "average_results": {
+                        "$avg": {"$ifNull": ["$web_search.result_count", 0]}
+                    },
+                    "users": {"$addToSet": "$user_id"},
+                    "providers": {"$addToSet": "$web_search.provider"},
+                }
+            },
+        ]
+
+        rows = list(history_collection.aggregate(result_pipeline))
+        aggregate = rows[0] if rows else {}
+
+        providers = [
+            provider
+            for provider in aggregate.get("providers", [])
+            if provider
+        ]
+
+        return {
+            "status": "success",
+            "total_searches": total,
+            "successful_searches": successful,
+            "failed_searches": failed,
+            "other_searches": max(total - successful - failed, 0),
+            "total_results": aggregate.get("total_results", 0) or 0,
+            "average_results": round(
+                aggregate.get("average_results", 0) or 0,
+                2,
+            ),
+            "unique_users": len([
+                user_id
+                for user_id in aggregate.get("users", [])
+                if user_id
+            ]),
+            "providers": providers,
+        }
+
+    except PyMongoError as error:
+        print("Admin web search stats error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load web search statistics.",
         )
-    except Exception:
-        return None
-    if not user:
-        return None
-    return {
-        "id": str(user["_id"]),
-        "name": user.get("name"),
-        "email": user.get("email"),
-        "role": user.get("role", "user"),
-        "avatar_url": user.get("avatar_url"),
-    }
 
 
-@router.get("/images", summary="List Generated Images")
-async def get_admin_images(
+@router.get("/web-search", summary="List Web Searches")
+async def get_admin_web_searches(
     page: int = Query(default=1, ge=1),
-    limit: int = Query(default=12, ge=1, le=100),
+    limit: int = Query(default=20, ge=1, le=100),
     search: str | None = Query(default=None, max_length=200),
+    provider: str | None = Query(default=None, max_length=100),
+    search_status: str | None = Query(default=None, max_length=50),
     admin=Depends(require_admin),
 ):
     try:
-        query = {}
-        if search and search.strip():
-            s = search.strip()
-            query["$or"] = [
-                {"prompt": {"$regex": s, "$options": "i"}},
-                {"model": {"$regex": s, "$options": "i"}},
-                {"model_name": {"$regex": s, "$options": "i"}},
-                {"provider": {"$regex": s, "$options": "i"}},
-            ]
+        conditions = [{"web_search.enabled": True}]
 
-        total = image_history_collection.count_documents(query)
+        if search and search.strip():
+            value = search.strip()
+            conditions.append({
+                "$or": [
+                    {"prompt": {"$regex": value, "$options": "i"}},
+                    {"web_search.query": {"$regex": value, "$options": "i"}},
+                    {"web_search.provider": {"$regex": value, "$options": "i"}},
+                ]
+            })
+
+        if provider and provider != "all":
+            conditions.append({"web_search.provider": provider})
+
+        if search_status and search_status != "all":
+            conditions.append({"web_search.status": search_status})
+
+        query = conditions[0] if len(conditions) == 1 else {"$and": conditions}
+
+        total = history_collection.count_documents(query)
         total_pages = math.ceil(total / limit) if total else 0
+
         cursor = (
-            image_history_collection.find(query)
+            history_collection.find(query)
             .sort("created_at", -1)
             .skip((page - 1) * limit)
             .limit(limit)
         )
 
-        images = []
+        searches = []
         for document in cursor:
-            item = serialize_admin_image(document)
-            item["user"] = admin_image_user(document.get("user_id"))
-            images.append(item)
+            item = serialize_admin_web_search(document)
+            item["user"] = admin_conversation_user(document.get("user_id"))
+            searches.append(item)
 
         return {
             "status": "success",
-            "images": images,
+            "searches": searches,
             "pagination": {
                 "page": page,
                 "limit": limit,
@@ -4479,60 +9226,62 @@ async def get_admin_images(
                 "has_next": page < total_pages if total_pages else False,
             },
         }
+
     except PyMongoError as error:
-        print("Admin images error:", error)
-        raise HTTPException(status_code=500, detail="Unable to load generated images.")
+        print("Admin web searches error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load web search activity.",
+        )
 
 
-@router.get("/images/{image_id}", summary="Get Generated Image")
-async def get_admin_image(image_id: str, admin=Depends(require_admin)):
+@router.get("/web-search/{history_id}", summary="Get Web Search Details")
+async def get_admin_web_search(
+    history_id: str,
+    admin=Depends(require_admin),
+):
     try:
-        object_id = ObjectId(image_id)
+        object_id = ObjectId(history_id)
     except Exception:
-        raise HTTPException(status_code=400, detail="Invalid image ID.")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid web search history ID.",
+        )
 
     try:
-        document = image_history_collection.find_one({"_id": object_id})
+        document = history_collection.find_one({
+            "_id": object_id,
+            "web_search.enabled": True,
+        })
+
         if not document:
-            raise HTTPException(status_code=404, detail="Generated image not found.")
-
-        image = serialize_admin_image(document)
-        image["user"] = admin_image_user(document.get("user_id"))
-        return {"status": "success", "image": image}
-    except HTTPException:
-        raise
-    except PyMongoError as error:
-        print("Admin get image error:", error)
-        raise HTTPException(status_code=500, detail="Unable to load generated image.")
-
-
-@router.delete("/images/{image_id}", summary="Delete Generated Image")
-async def delete_admin_image(image_id: str, admin=Depends(require_admin)):
-    try:
-        object_id = ObjectId(image_id)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid image ID.")
-
-    try:
-        document = image_history_collection.find_one({"_id": object_id})
-        if not document:
-            raise HTTPException(status_code=404, detail="Generated image not found.")
-
-        result = image_history_collection.delete_one({"_id": object_id})
-        if result.deleted_count != 1:
             raise HTTPException(
-                status_code=500,
-                detail="Generated image could not be deleted.",
+                status_code=404,
+                detail="Web search activity not found.",
             )
+
+        web_search = document.get("web_search") or {}
+        results = web_search.get("results") or document.get("sources") or []
+
+        search_item = serialize_admin_web_search(document)
+        search_item["user"] = admin_conversation_user(
+            document.get("user_id")
+        )
+        search_item["results"] = results
+        search_item["sources"] = results
+        search_item["error"] = web_search.get("error")
 
         return {
             "status": "success",
-            "message": "Generated image deleted successfully.",
-            "image_id": image_id,
+            "search": search_item,
         }
+
     except HTTPException:
         raise
     except PyMongoError as error:
-        print("Admin delete image error:", error)
-        raise HTTPException(status_code=500, detail="Unable to delete generated image.")
+        print("Admin get web search error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load web search details.",
+        )
 

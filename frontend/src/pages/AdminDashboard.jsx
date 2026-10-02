@@ -403,6 +403,37 @@ function AdminDashboard() {
   });
 
   // ==========================================================
+  // WEB SEARCH STATE
+  // ==========================================================
+  const [webSearches, setWebSearches] = useState([]);
+  const [webSearchLoading, setWebSearchLoading] = useState(false);
+  const [webSearchError, setWebSearchError] = useState("");
+  const [webSearchQuery, setWebSearchQuery] = useState("");
+  const [webSearchProvider, setWebSearchProvider] = useState("all");
+  const [webSearchStatus, setWebSearchStatus] = useState("all");
+  const [webSearchPage, setWebSearchPage] = useState(1);
+  const [selectedWebSearch, setSelectedWebSearch] = useState(null);
+  const [webSearchDetailLoading, setWebSearchDetailLoading] = useState(false);
+  const [webSearchStats, setWebSearchStats] = useState({
+    total_searches: 0,
+    successful_searches: 0,
+    failed_searches: 0,
+    other_searches: 0,
+    total_results: 0,
+    average_results: 0,
+    unique_users: 0,
+    providers: [],
+  });
+  const [webSearchPagination, setWebSearchPagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    total_pages: 0,
+    has_previous: false,
+    has_next: false,
+  });
+
+  // ==========================================================
   // CURRENT MENU
   // ==========================================================
 
@@ -2709,6 +2740,669 @@ function AdminDashboard() {
 
 
   // ==========================================================
+  // WEB SEARCH API + MODULE
+  // ==========================================================
+
+  const loadWebSearchStats = useCallback(async () => {
+    try {
+      const data = await adminRequest("/admin/web-search/stats");
+      setWebSearchStats({
+        total_searches: data?.total_searches ?? 0,
+        successful_searches: data?.successful_searches ?? 0,
+        failed_searches: data?.failed_searches ?? 0,
+        other_searches: data?.other_searches ?? 0,
+        total_results: data?.total_results ?? 0,
+        average_results: data?.average_results ?? 0,
+        unique_users: data?.unique_users ?? 0,
+        providers: Array.isArray(data?.providers) ? data.providers : [],
+      });
+    } catch (requestError) {
+      console.error("Unable to load web search statistics:", requestError);
+    }
+  }, [adminRequest]);
+
+  const loadWebSearches = useCallback(
+    async ({ page = 1 } = {}) => {
+      setWebSearchLoading(true);
+      setWebSearchError("");
+
+      try {
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("limit", "20");
+
+        if (webSearchQuery.trim()) {
+          params.set("search", webSearchQuery.trim());
+        }
+
+        if (webSearchProvider !== "all") {
+          params.set("provider", webSearchProvider);
+        }
+
+        if (webSearchStatus !== "all") {
+          params.set("search_status", webSearchStatus);
+        }
+
+        const data = await adminRequest(
+          `/admin/web-search?${params.toString()}`
+        );
+
+        const rows = Array.isArray(data?.searches)
+          ? data.searches
+          : [];
+        const pagination = data?.pagination || {};
+
+        setWebSearches(rows);
+        setWebSearchPagination({
+          page: pagination.page ?? page,
+          limit: pagination.limit ?? 20,
+          total: pagination.total ?? rows.length,
+          total_pages: pagination.total_pages ?? 0,
+          has_previous: Boolean(pagination.has_previous),
+          has_next: Boolean(pagination.has_next),
+        });
+        setWebSearchPage(page);
+      } catch (requestError) {
+        console.error("Unable to load web searches:", requestError);
+        setWebSearchError(
+          requestError?.message ||
+          "Unable to load web search activity."
+        );
+      } finally {
+        setWebSearchLoading(false);
+      }
+    },
+    [
+      adminRequest,
+      webSearchQuery,
+      webSearchProvider,
+      webSearchStatus,
+    ]
+  );
+
+  useEffect(() => {
+    if (activeSection === "search") {
+      loadWebSearches({ page: 1 });
+      loadWebSearchStats();
+    }
+  }, [
+    activeSection,
+    loadWebSearches,
+    loadWebSearchStats,
+  ]);
+
+  const openWebSearch = async (item) => {
+    const id = item?.id || item?._id;
+    if (!id) return;
+
+    setWebSearchDetailLoading(true);
+
+    try {
+      const data = await adminRequest(
+        `/admin/web-search/${id}`
+      );
+      setSelectedWebSearch(data?.search || data);
+    } catch (requestError) {
+      window.alert(
+        requestError?.message ||
+        "Unable to load web search details."
+      );
+    } finally {
+      setWebSearchDetailLoading(false);
+    }
+  };
+
+  const getWebSearchUser = (item) =>
+    item?.user?.name ||
+    item?.user?.email ||
+    item?.user_id ||
+    "Unknown user";
+
+  const getWebSearchStatusClass = (status) => {
+    const value = String(status || "").toLowerCase();
+
+    if (
+      ["success", "successful", "completed", "ok"].includes(value)
+    ) {
+      return "success";
+    }
+
+    if (
+      ["failed", "error", "unavailable"].includes(value)
+    ) {
+      return "failed";
+    }
+
+    return "other";
+  };
+
+  const getWebSearchResults = (item) => {
+    const results = item?.results || item?.sources || [];
+    return Array.isArray(results) ? results : [];
+  };
+
+  const renderWebSearch = () => {
+    const providers = Array.from(
+      new Set([
+        ...(webSearchStats.providers || []),
+        ...webSearches
+          .map((item) => item?.provider)
+          .filter(Boolean),
+      ])
+    );
+
+    return (
+      <section className="admin-web-search-page">
+        <div className="admin-users-heading">
+          <div>
+            <span className="admin-eyebrow">
+              WEB SEARCH MONITORING
+            </span>
+            <h1>Web Search</h1>
+            <p>
+              Monitor web-grounded AI requests, search providers,
+              retrieved sources, users and search outcomes.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="admin-refresh-button"
+            disabled={webSearchLoading}
+            onClick={() => {
+              loadWebSearches({ page: webSearchPage });
+              loadWebSearchStats();
+            }}
+          >
+            <RefreshCw
+              size={17}
+              className={webSearchLoading ? "admin-spin" : ""}
+            />
+            {webSearchLoading ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
+
+        <div className="admin-web-search-stats">
+          <div className="admin-web-stat primary">
+            <div className="admin-web-stat-icon">
+              <Search size={19} />
+            </div>
+            <span>Total Searches</span>
+            <strong>
+              {formatNumber(webSearchStats.total_searches)}
+            </strong>
+            <small>Web-grounded requests</small>
+          </div>
+
+          <div className="admin-web-stat success">
+            <div className="admin-web-stat-icon">
+              <ShieldCheck size={19} />
+            </div>
+            <span>Successful</span>
+            <strong>
+              {formatNumber(webSearchStats.successful_searches)}
+            </strong>
+            <small>Completed searches</small>
+          </div>
+
+          <div className="admin-web-stat failed">
+            <div className="admin-web-stat-icon">
+              <Activity size={19} />
+            </div>
+            <span>Failed</span>
+            <strong>
+              {formatNumber(webSearchStats.failed_searches)}
+            </strong>
+            <small>Failed or unavailable</small>
+          </div>
+
+          <div className="admin-web-stat">
+            <div className="admin-web-stat-icon">
+              <FileText size={19} />
+            </div>
+            <span>Results Retrieved</span>
+            <strong>
+              {formatNumber(webSearchStats.total_results)}
+            </strong>
+            <small>
+              Avg. {Number(webSearchStats.average_results || 0).toFixed(1)}
+              {" "}per search
+            </small>
+          </div>
+
+          <div className="admin-web-stat">
+            <div className="admin-web-stat-icon">
+              <Users size={19} />
+            </div>
+            <span>Unique Users</span>
+            <strong>
+              {formatNumber(webSearchStats.unique_users)}
+            </strong>
+            <small>Users using web search</small>
+          </div>
+        </div>
+
+        <div className="admin-web-search-toolbar">
+          <div className="admin-user-search admin-web-search-input">
+            <Search size={17} />
+            <input
+              type="text"
+              value={webSearchQuery}
+              placeholder="Search prompt, query or provider..."
+              onChange={(event) =>
+                setWebSearchQuery(event.target.value)
+              }
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  loadWebSearches({ page: 1 });
+                }
+              }}
+            />
+          </div>
+
+          <select
+            value={webSearchProvider}
+            onChange={(event) =>
+              setWebSearchProvider(event.target.value)
+            }
+          >
+            <option value="all">All providers</option>
+            {providers.map((provider) => (
+              <option key={provider} value={provider}>
+                {provider}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={webSearchStatus}
+            onChange={(event) =>
+              setWebSearchStatus(event.target.value)
+            }
+          >
+            <option value="all">All statuses</option>
+            <option value="success">Success</option>
+            <option value="failed">Failed</option>
+            <option value="error">Error</option>
+            <option value="unavailable">Unavailable</option>
+          </select>
+
+          <button
+            type="button"
+            className="admin-filter-button"
+            onClick={() => loadWebSearches({ page: 1 })}
+          >
+            Apply Filters
+          </button>
+
+          <button
+            type="button"
+            className="admin-web-clear-button"
+            onClick={() => {
+              setWebSearchQuery("");
+              setWebSearchProvider("all");
+              setWebSearchStatus("all");
+            }}
+          >
+            Clear
+          </button>
+        </div>
+
+        <div className="admin-web-search-summary">
+          <div>
+            <Search size={16} />
+            <span>
+              {formatNumber(webSearchPagination.total)} search records
+            </span>
+          </div>
+          <span>
+            Page {webSearchPagination.page || 1} of{" "}
+            {Math.max(webSearchPagination.total_pages || 1, 1)}
+          </span>
+        </div>
+
+        {webSearchError && (
+          <div className="admin-error">
+            <ShieldCheck size={20} />
+            <div>
+              <strong>Web Search API</strong>
+              <span>{webSearchError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                loadWebSearches({ page: webSearchPage })
+              }
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="admin-web-search-card">
+          <div className="admin-users-table-scroll">
+            <table className="admin-users-table admin-web-search-table">
+              <thead>
+                <tr>
+                  <th>User / Prompt</th>
+                  <th>Search Query</th>
+                  <th>Provider</th>
+                  <th>Status</th>
+                  <th>Results</th>
+                  <th>Created</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {webSearchLoading ? (
+                  <tr>
+                    <td colSpan="7" className="admin-table-message">
+                      <RefreshCw
+                        size={20}
+                        className="admin-spin"
+                      />
+                      Loading web search activity...
+                    </td>
+                  </tr>
+                ) : webSearches.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="admin-table-message">
+                      <div className="admin-web-empty">
+                        <Search size={25} />
+                        <strong>No web searches found</strong>
+                        <span>
+                          Web-grounded requests will appear here when users
+                          enable Web Search.
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  webSearches.map((item, index) => {
+                    const id = item?.id || item?._id || index;
+                    const statusClass =
+                      getWebSearchStatusClass(item?.status);
+
+                    return (
+                      <tr key={id}>
+                        <td>
+                          <div className="admin-web-user-prompt">
+                            <strong>{getWebSearchUser(item)}</strong>
+                            <span title={item?.prompt || ""}>
+                              {item?.prompt || "No prompt stored"}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td>
+                          <div
+                            className="admin-web-query"
+                            title={item?.query || ""}
+                          >
+                            {item?.query || "—"}
+                          </div>
+                        </td>
+
+                        <td>
+                          <span className="admin-web-provider">
+                            {item?.provider || "—"}
+                          </span>
+                        </td>
+
+                        <td>
+                          <span
+                            className={`admin-web-status ${statusClass}`}
+                          >
+                            <span />
+                            {item?.status || "Unknown"}
+                          </span>
+                        </td>
+
+                        <td>
+                          <strong>
+                            {formatNumber(item?.result_count || 0)}
+                          </strong>
+                        </td>
+
+                        <td>
+                          {item?.created_at
+                            ? new Date(item.created_at).toLocaleString()
+                            : "—"}
+                        </td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className="admin-web-view-button"
+                            disabled={webSearchDetailLoading}
+                            onClick={() => openWebSearch(item)}
+                          >
+                            <Search size={15} />
+                            View
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="admin-pagination">
+            <span>
+              Showing {formatNumber(webSearches.length)} of{" "}
+              {formatNumber(webSearchPagination.total)} records
+            </span>
+
+            <div>
+              <button
+                type="button"
+                disabled={
+                  webSearchLoading ||
+                  !webSearchPagination.has_previous
+                }
+                onClick={() =>
+                  loadWebSearches({
+                    page: Math.max(1, webSearchPage - 1),
+                  })
+                }
+              >
+                <ChevronLeft size={16} />
+                Previous
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  webSearchLoading ||
+                  !webSearchPagination.has_next
+                }
+                onClick={() =>
+                  loadWebSearches({
+                    page: webSearchPage + 1,
+                  })
+                }
+              >
+                Next
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {selectedWebSearch && (
+          <div
+            className="admin-conversation-modal-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) {
+                setSelectedWebSearch(null);
+              }
+            }}
+          >
+            <div className="admin-conversation-modal admin-web-search-modal">
+              <div className="admin-conversation-modal-head">
+                <div>
+                  <span className="admin-eyebrow">
+                    WEB SEARCH DETAILS
+                  </span>
+                  <h2>Search Activity</h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedWebSearch(null)}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="admin-web-detail-body">
+                <div className="admin-web-detail-grid">
+                  <div>
+                    <span>User</span>
+                    <strong>
+                      {getWebSearchUser(selectedWebSearch)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Provider</span>
+                    <strong>
+                      {selectedWebSearch?.provider || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Status</span>
+                    <strong>
+                      {selectedWebSearch?.status || "Unknown"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Results</span>
+                    <strong>
+                      {formatNumber(
+                        selectedWebSearch?.result_count || 0
+                      )}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Interaction</span>
+                    <strong>
+                      {selectedWebSearch?.interaction_type || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Created</span>
+                    <strong>
+                      {selectedWebSearch?.created_at
+                        ? new Date(
+                            selectedWebSearch.created_at
+                          ).toLocaleString()
+                        : "—"}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="admin-web-detail-section">
+                  <span>Original Prompt</span>
+                  <p>
+                    {selectedWebSearch?.prompt ||
+                      "No prompt stored."}
+                  </p>
+                </div>
+
+                <div className="admin-web-detail-section">
+                  <span>Search Query</span>
+                  <p>
+                    {selectedWebSearch?.query ||
+                      "No search query stored."}
+                  </p>
+                </div>
+
+                {selectedWebSearch?.error && (
+                  <div className="admin-web-detail-section error">
+                    <span>Error</span>
+                    <p>{selectedWebSearch.error}</p>
+                  </div>
+                )}
+
+                <div className="admin-web-results-head">
+                  <div>
+                    <span className="admin-eyebrow">
+                      RETRIEVED SOURCES
+                    </span>
+                    <h3>
+                      {formatNumber(
+                        getWebSearchResults(selectedWebSearch).length
+                      )}{" "}
+                      sources
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="admin-web-source-list">
+                  {getWebSearchResults(selectedWebSearch).length === 0 ? (
+                    <div className="admin-web-source-empty">
+                      <FileText size={20} />
+                      No source details were stored for this search.
+                    </div>
+                  ) : (
+                    getWebSearchResults(selectedWebSearch).map(
+                      (source, index) => {
+                        const title =
+                          source?.title ||
+                          source?.name ||
+                          source?.url ||
+                          `Source ${index + 1}`;
+                        const url =
+                          source?.url ||
+                          source?.link ||
+                          source?.href ||
+                          "";
+                        const snippet =
+                          source?.snippet ||
+                          source?.description ||
+                          source?.content ||
+                          "";
+
+                        return (
+                          <article
+                            className="admin-web-source-card"
+                            key={`${url}-${index}`}
+                          >
+                            <div className="admin-web-source-number">
+                              {index + 1}
+                            </div>
+                            <div>
+                              <strong>{title}</strong>
+                              {snippet && <p>{snippet}</p>}
+                              {url && (
+                                <a
+                                  href={url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {url}
+                                </a>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      }
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  };
+
+
+  // ==========================================================
   // MODULE PLACEHOLDER
   // ==========================================================
 
@@ -3064,7 +3758,9 @@ function AdminDashboard() {
                     ? renderConversations()
                     : activeSection === "images"
                       ? renderImages()
-                      : renderModulePlaceholder()}
+                      : activeSection === "search"
+                        ? renderWebSearch()
+                        : renderModulePlaceholder()}
 
         </div>
 
@@ -4986,6 +5682,450 @@ function AdminDashboard() {
 
           .admin-image-preview {
             height: 210px;
+          }
+        }
+
+
+        /* ==================================================
+           WEB SEARCH
+        ================================================== */
+
+        .admin-web-search-page {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+
+        .admin-web-search-stats {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .admin-web-stat {
+          min-width: 0;
+          padding: 17px;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          background: #ffffff;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+          display: grid;
+          grid-template-columns: auto 1fr;
+          column-gap: 10px;
+          row-gap: 3px;
+        }
+
+        .admin-web-stat-icon {
+          grid-row: 1 / span 3;
+          width: 38px;
+          height: 38px;
+          border-radius: 11px;
+          background: #f3f4f6;
+          color: #374151;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .admin-web-stat.primary .admin-web-stat-icon {
+          background: #eef2ff;
+          color: #4f46e5;
+        }
+
+        .admin-web-stat.success .admin-web-stat-icon {
+          background: #ecfdf5;
+          color: #059669;
+        }
+
+        .admin-web-stat.failed .admin-web-stat-icon {
+          background: #fef2f2;
+          color: #dc2626;
+        }
+
+        .admin-web-stat > span {
+          color: #6b7280;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .admin-web-stat > strong {
+          color: #111827;
+          font-size: 23px;
+          line-height: 1.1;
+        }
+
+        .admin-web-stat > small {
+          color: #9ca3af;
+          font-size: 11px;
+        }
+
+        .admin-web-search-toolbar {
+          padding: 12px;
+          border: 1px solid #e5e7eb;
+          border-radius: 14px;
+          background: #ffffff;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .admin-web-search-input {
+          flex: 1 1 330px;
+          max-width: none;
+        }
+
+        .admin-web-search-toolbar select {
+          min-height: 40px;
+          padding: 0 34px 0 12px;
+          border: 1px solid #d1d5db;
+          border-radius: 10px;
+          background: #ffffff;
+          color: #374151;
+          outline: none;
+        }
+
+        .admin-web-clear-button {
+          min-height: 40px;
+          padding: 0 14px;
+          border: 1px solid #e5e7eb;
+          border-radius: 10px;
+          background: #ffffff;
+          color: #6b7280;
+          cursor: pointer;
+          font-weight: 700;
+        }
+
+        .admin-web-search-summary {
+          margin-top: -7px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          color: #6b7280;
+          font-size: 12px;
+        }
+
+        .admin-web-search-summary > div {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          color: #374151;
+          font-weight: 700;
+        }
+
+        .admin-web-search-card {
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          background: #ffffff;
+          overflow: hidden;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+
+        .admin-web-search-table {
+          min-width: 1050px;
+        }
+
+        .admin-web-user-prompt {
+          min-width: 220px;
+          max-width: 330px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .admin-web-user-prompt strong {
+          color: #111827;
+          font-size: 13px;
+        }
+
+        .admin-web-user-prompt span {
+          color: #6b7280;
+          font-size: 12px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .admin-web-query {
+          max-width: 270px;
+          color: #374151;
+          font-size: 12px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .admin-web-provider {
+          display: inline-flex;
+          padding: 5px 9px;
+          border-radius: 999px;
+          background: #f3f4f6;
+          color: #4b5563;
+          font-size: 11px;
+          font-weight: 800;
+          text-transform: capitalize;
+        }
+
+        .admin-web-status {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5px 9px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 800;
+          text-transform: capitalize;
+          white-space: nowrap;
+        }
+
+        .admin-web-status > span {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: currentColor;
+        }
+
+        .admin-web-status.success {
+          background: #ecfdf5;
+          color: #047857;
+        }
+
+        .admin-web-status.failed {
+          background: #fef2f2;
+          color: #b91c1c;
+        }
+
+        .admin-web-status.other {
+          background: #fffbeb;
+          color: #b45309;
+        }
+
+        .admin-web-view-button {
+          min-height: 34px;
+          padding: 0 10px;
+          border: 1px solid #e5e7eb;
+          border-radius: 9px;
+          background: #ffffff;
+          color: #374151;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 12px;
+          font-weight: 800;
+        }
+
+        .admin-web-view-button:hover {
+          border-color: #c7d2fe;
+          background: #eef2ff;
+          color: #4338ca;
+        }
+
+        .admin-web-empty {
+          min-height: 190px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          color: #9ca3af;
+        }
+
+        .admin-web-empty strong {
+          color: #374151;
+          font-size: 15px;
+        }
+
+        .admin-web-empty span {
+          max-width: 440px;
+          font-size: 12px;
+          font-weight: 400;
+        }
+
+        .admin-web-search-modal {
+          width: min(920px, calc(100vw - 32px));
+          max-width: 920px;
+        }
+
+        .admin-web-detail-body {
+          padding: 20px;
+          overflow-y: auto;
+        }
+
+        .admin-web-detail-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .admin-web-detail-grid > div {
+          min-width: 0;
+          padding: 12px;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          background: #f9fafb;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+
+        .admin-web-detail-grid span,
+        .admin-web-detail-section > span {
+          color: #6b7280;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.05em;
+          text-transform: uppercase;
+        }
+
+        .admin-web-detail-grid strong {
+          color: #111827;
+          font-size: 13px;
+          overflow-wrap: anywhere;
+        }
+
+        .admin-web-detail-section {
+          margin-top: 12px;
+          padding: 14px;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          background: #ffffff;
+        }
+
+        .admin-web-detail-section p {
+          margin: 7px 0 0;
+          color: #374151;
+          font-size: 13px;
+          line-height: 1.6;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        .admin-web-detail-section.error {
+          border-color: #fecaca;
+          background: #fff7f7;
+        }
+
+        .admin-web-detail-section.error p {
+          color: #b91c1c;
+        }
+
+        .admin-web-results-head {
+          margin-top: 20px;
+          padding-top: 18px;
+          border-top: 1px solid #e5e7eb;
+        }
+
+        .admin-web-results-head h3 {
+          margin: 4px 0 0;
+          color: #111827;
+          font-size: 17px;
+        }
+
+        .admin-web-source-list {
+          margin-top: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 9px;
+        }
+
+        .admin-web-source-card {
+          padding: 13px;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          background: #ffffff;
+          display: grid;
+          grid-template-columns: 30px minmax(0, 1fr);
+          gap: 10px;
+        }
+
+        .admin-web-source-number {
+          width: 30px;
+          height: 30px;
+          border-radius: 9px;
+          background: #eef2ff;
+          color: #4338ca;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          font-weight: 900;
+        }
+
+        .admin-web-source-card strong {
+          display: block;
+          color: #111827;
+          font-size: 13px;
+          overflow-wrap: anywhere;
+        }
+
+        .admin-web-source-card p {
+          margin: 5px 0;
+          color: #6b7280;
+          font-size: 12px;
+          line-height: 1.5;
+        }
+
+        .admin-web-source-card a {
+          display: block;
+          margin-top: 5px;
+          color: #4f46e5;
+          font-size: 11px;
+          text-decoration: none;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .admin-web-source-empty {
+          min-height: 90px;
+          border: 1px dashed #d1d5db;
+          border-radius: 12px;
+          color: #9ca3af;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          font-size: 12px;
+        }
+
+        @media (max-width: 1200px) {
+          .admin-web-search-stats {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 800px) {
+          .admin-web-search-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .admin-web-detail-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .admin-web-search-summary {
+            align-items: flex-start;
+            flex-direction: column;
+          }
+        }
+
+        @media (max-width: 560px) {
+          .admin-web-search-stats,
+          .admin-web-detail-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .admin-web-search-toolbar {
+            align-items: stretch;
+            flex-direction: column;
+          }
+
+          .admin-web-search-toolbar select,
+          .admin-web-clear-button,
+          .admin-web-search-toolbar .admin-filter-button {
+            width: 100%;
           }
         }
 
