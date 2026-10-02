@@ -369,6 +369,24 @@ function AdminDashboard() {
   const [modelActionId, setModelActionId] = useState(null);
   const [modelTestResults, setModelTestResults] = useState({});
 
+
+  // ==========================================================
+  // CONVERSATIONS STATE
+  // ==========================================================
+  const [conversations, setConversations] = useState([]);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [conversationsError, setConversationsError] = useState("");
+  const [conversationSearch, setConversationSearch] = useState("");
+  const [conversationType, setConversationType] = useState("all");
+  const [conversationMode, setConversationMode] = useState("all");
+  const [conversationModel, setConversationModel] = useState("all");
+  const [conversationPage, setConversationPage] = useState(1);
+  const [conversationActionId, setConversationActionId] = useState(null);
+  const [selectedConversation, setSelectedConversation] = useState(null);
+  const [conversationDetailLoading, setConversationDetailLoading] = useState(false);
+  const [conversationStats, setConversationStats] = useState({ total: 0, comparisons: 0, chats: 0, successful: 0 });
+  const [conversationPagination, setConversationPagination] = useState({ page: 1, limit: 20, total: 0, total_pages: 0, has_previous: false, has_next: false });
+
   // ==========================================================
   // CURRENT MENU
   // ==========================================================
@@ -1775,6 +1793,180 @@ function AdminDashboard() {
     </section>
   );
 
+
+  // ==========================================================
+  // CONVERSATIONS API + MODULE
+  // ==========================================================
+  const loadConversationStats = useCallback(async () => {
+    try {
+      const data = await adminRequest("/admin/conversations/stats");
+      const source = data?.stats || data || {};
+      setConversationStats({
+        total: source.total ?? source.total_conversations ?? 0,
+        comparisons: source.comparisons ?? source.comparison ?? 0,
+        chats: source.chats ?? source.chat ?? source.individual_chats ?? 0,
+        successful: source.successful ?? source.success ?? source.successful_conversations ?? 0,
+      });
+    } catch (requestError) {
+      console.error("Unable to load conversation statistics:", requestError);
+    }
+  }, [adminRequest]);
+
+  const loadConversations = useCallback(async ({ page = 1 } = {}) => {
+    setConversationsLoading(true);
+    setConversationsError("");
+    try {
+      const params = new URLSearchParams();
+      params.set("page", String(page));
+      params.set("limit", "20");
+      if (conversationSearch.trim()) params.set("search", conversationSearch.trim());
+      if (conversationType !== "all") params.set("type", conversationType);
+      if (conversationMode !== "all") params.set("mode", conversationMode);
+      if (conversationModel !== "all") params.set("model", conversationModel);
+
+      const data = await adminRequest(`/admin/conversations?${params.toString()}`);
+      const rows = data?.conversations || data?.items || data?.history || [];
+      const pagination = data?.pagination || {};
+      setConversations(Array.isArray(rows) ? rows : []);
+      setConversationPagination({
+        page: pagination.page ?? page,
+        limit: pagination.limit ?? 20,
+        total: pagination.total ?? data?.total ?? rows.length,
+        total_pages: pagination.total_pages ?? Math.max(1, Math.ceil((data?.total ?? rows.length) / 20)),
+        has_previous: Boolean(pagination.has_previous ?? page > 1),
+        has_next: Boolean(pagination.has_next ?? (pagination.total_pages ? page < pagination.total_pages : false)),
+      });
+      setConversationPage(page);
+    } catch (requestError) {
+      console.error("Unable to load conversations:", requestError);
+      setConversationsError(requestError?.message || "Unable to load conversations.");
+    } finally {
+      setConversationsLoading(false);
+    }
+  }, [adminRequest, conversationSearch, conversationType, conversationMode, conversationModel]);
+
+  useEffect(() => {
+    if (activeSection === "conversations") {
+      loadConversations({ page: 1 });
+      loadConversationStats();
+    }
+  }, [activeSection, loadConversations, loadConversationStats]);
+
+  const openConversation = async (conversation) => {
+    const id = conversation?.id || conversation?._id;
+    if (!id) return;
+    setConversationDetailLoading(true);
+    try {
+      const data = await adminRequest(`/admin/conversations/${id}`);
+      setSelectedConversation(data?.conversation || data);
+    } catch (requestError) {
+      window.alert(requestError?.message || "Unable to load conversation details.");
+    } finally {
+      setConversationDetailLoading(false);
+    }
+  };
+
+  const deleteConversation = async (conversation) => {
+    const id = conversation?.id || conversation?._id;
+    if (!id) return;
+    if (!window.confirm("Permanently delete this conversation?\n\nThis action cannot be undone.")) return;
+    setConversationActionId(id);
+    try {
+      await adminRequest(`/admin/conversations/${id}`, { method: "DELETE" });
+      if ((selectedConversation?.id || selectedConversation?._id) === id) setSelectedConversation(null);
+      const nextPage = conversations.length === 1 && conversationPage > 1 ? conversationPage - 1 : conversationPage;
+      await Promise.all([loadConversations({ page: nextPage }), loadConversationStats(), loadAdminOverview({ manualRefresh: true })]);
+    } catch (requestError) {
+      window.alert(requestError?.message || "Unable to delete conversation.");
+    } finally {
+      setConversationActionId(null);
+    }
+  };
+
+  const conversationResponses = (conversation) => Array.isArray(conversation?.responses) ? conversation.responses : [];
+  const conversationWinner = (conversation) => conversation?.best_response?.model || conversation?.winner || conversation?.best_model || "—";
+  const conversationScore = (conversation) => conversation?.best_response?.overall_score ?? conversation?.overall_score ?? conversation?.score;
+  const conversationTime = (conversation) => {
+    const values = conversationResponses(conversation).map((r) => Number(r?.response_time)).filter(Number.isFinite);
+    return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  };
+
+  const renderConversations = () => (
+    <section className="admin-conversations-page">
+      <div className="admin-users-heading">
+        <div>
+          <span className="admin-eyebrow">CONVERSATION MANAGEMENT</span>
+          <h1>Conversations</h1>
+          <p>Inspect AI comparisons and chats, model results, winners, scores and stored user prompts.</p>
+        </div>
+        <button type="button" className="admin-refresh-button" disabled={conversationsLoading} onClick={() => { loadConversations({ page: conversationPage }); loadConversationStats(); }}>
+          <RefreshCw size={17} className={conversationsLoading ? "admin-spin" : ""} />
+          {conversationsLoading ? "Refreshing..." : "Refresh"}
+        </button>
+      </div>
+
+      <div className="admin-conversation-stats">
+        <div><MessageSquare size={18}/><span>Total</span><strong>{formatNumber(conversationStats.total || conversationPagination.total)}</strong></div>
+        <div><Bot size={18}/><span>Comparisons</span><strong>{formatNumber(conversationStats.comparisons)}</strong></div>
+        <div><FileText size={18}/><span>Chats</span><strong>{formatNumber(conversationStats.chats)}</strong></div>
+        <div><ShieldCheck size={18}/><span>Successful</span><strong>{formatNumber(conversationStats.successful)}</strong></div>
+      </div>
+
+      <div className="admin-conversation-toolbar">
+        <div className="admin-user-search">
+          <Search size={17}/>
+          <input value={conversationSearch} placeholder="Search prompt, user or model..." onChange={(e) => setConversationSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") loadConversations({ page: 1 }); }}/>
+        </div>
+        <select value={conversationType} onChange={(e) => setConversationType(e.target.value)}><option value="all">All types</option><option value="comparison">Comparison</option><option value="chat">Chat</option></select>
+        <select value={conversationMode} onChange={(e) => setConversationMode(e.target.value)}><option value="all">All modes</option><option value="Fast Compare">Fast Compare</option><option value="Deep Compare">Deep Compare</option></select>
+        <select value={conversationModel} onChange={(e) => setConversationModel(e.target.value)}><option value="all">All models</option><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option><option value="deepseek">DeepSeek</option><option value="qwen">Qwen</option></select>
+        <button type="button" className="admin-filter-button" onClick={() => loadConversations({ page: 1 })}>Apply</button>
+      </div>
+
+      {conversationsError && <div className="admin-error"><ShieldCheck size={20}/><div><strong>Conversations API</strong><span>{conversationsError}</span></div><button type="button" onClick={() => loadConversations({ page: conversationPage })}>Retry</button></div>}
+
+      <div className="admin-conversation-card">
+        <div className="admin-users-table-scroll">
+          <table className="admin-users-table admin-conversation-table">
+            <thead><tr><th>User / Prompt</th><th>Type</th><th>Models</th><th>Winner</th><th>Score</th><th>Avg. Time</th><th>Created</th><th>Actions</th></tr></thead>
+            <tbody>
+              {conversationsLoading ? <tr><td colSpan="8" className="admin-table-message"><RefreshCw size={20} className="admin-spin"/> Loading conversations...</td></tr> : conversations.length === 0 ? <tr><td colSpan="8" className="admin-table-message">No conversations found.</td></tr> : conversations.map((conversation, index) => {
+                const id = conversation?.id || conversation?._id || index;
+                const responses = conversationResponses(conversation);
+                const success = responses.filter((r) => r?.status === "success" || r?.response).length;
+                const avg = conversationTime(conversation);
+                return <tr key={id}>
+                  <td><div className="admin-conversation-prompt"><strong>{conversation?.user?.name || conversation?.user_name || conversation?.user?.email || conversation?.user_email || "User"}</strong><span>{conversation?.prompt || "No prompt"}</span></div></td>
+                  <td><span className="admin-role-badge">{conversation?.interaction_type || conversation?.type || "comparison"}</span><small className="admin-conversation-mode">{conversation?.mode || "—"}</small></td>
+                  <td><strong>{conversation?.models_compared ?? success}</strong><span className="admin-muted"> / {conversation?.models_requested ?? responses.length}</span></td>
+                  <td><strong>{conversationWinner(conversation)}</strong></td>
+                  <td>{conversationScore(conversation) != null ? Number(conversationScore(conversation)).toFixed(2) : "—"}</td>
+                  <td>{avg != null ? `${avg.toFixed(2)}s` : "—"}</td>
+                  <td>{conversation?.created_at ? new Date(conversation.created_at).toLocaleString() : "—"}</td>
+                  <td><div className="admin-user-actions"><button type="button" title="View details" onClick={() => openConversation(conversation)} disabled={conversationDetailLoading}><MessageSquare size={16}/></button><button type="button" className="admin-delete-user" title="Delete conversation" onClick={() => deleteConversation(conversation)} disabled={conversationActionId === id}>{conversationActionId === id ? <RefreshCw size={16} className="admin-spin"/> : <Trash2 size={16}/>}</button></div></td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="admin-pagination"><span>Page {conversationPagination.page || 1} of {Math.max(conversationPagination.total_pages || 1, 1)} · {formatNumber(conversationPagination.total)} records</span><div><button type="button" disabled={conversationsLoading || !conversationPagination.has_previous} onClick={() => loadConversations({ page: Math.max(1, conversationPage - 1) })}><ChevronLeft size={16}/> Previous</button><button type="button" disabled={conversationsLoading || !conversationPagination.has_next} onClick={() => loadConversations({ page: conversationPage + 1 })}>Next <ChevronRight size={16}/></button></div></div>
+      </div>
+
+      {selectedConversation && <div className="admin-conversation-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setSelectedConversation(null); }}>
+        <div className="admin-conversation-modal">
+          <div className="admin-conversation-modal-head"><div><span className="admin-eyebrow">CONVERSATION DETAILS</span><h2>{selectedConversation?.interaction_type === "chat" ? "AI Chat" : "AI Comparison"}</h2></div><button type="button" onClick={() => setSelectedConversation(null)}><X size={20}/></button></div>
+          <div className="admin-conversation-detail-grid"><div><span>User</span><strong>{selectedConversation?.user?.name || selectedConversation?.user_name || selectedConversation?.user?.email || selectedConversation?.user_email || selectedConversation?.user_id || "—"}</strong></div><div><span>Mode</span><strong>{selectedConversation?.mode || "—"}</strong></div><div><span>Winner</span><strong>{conversationWinner(selectedConversation)}</strong></div><div><span>Created</span><strong>{selectedConversation?.created_at ? new Date(selectedConversation.created_at).toLocaleString() : "—"}</strong></div></div>
+          <div className="admin-conversation-prompt-box"><span>Prompt</span><p>{selectedConversation?.prompt || "No prompt stored."}</p></div>
+          <div className="admin-response-list">
+            {conversationResponses(selectedConversation).length === 0 ? <div className="admin-model-empty">No model responses stored for this conversation.</div> : conversationResponses(selectedConversation).map((response, index) => <article className="admin-response-card" key={`${response?.model_id || response?.model || "model"}-${index}`}><div className="admin-response-head"><div><Bot size={17}/><strong>#{response?.rank || index + 1} {response?.model || response?.model_id || "AI Model"}</strong></div><span className={response?.status === "success" ? "success" : "failed"}>{response?.status || (response?.response ? "success" : "failed")}</span></div><div className="admin-response-metrics"><span>Score <strong>{response?.overall_score != null ? Number(response.overall_score).toFixed(2) : "—"}</strong></span><span>Time <strong>{response?.response_time != null ? `${Number(response.response_time).toFixed(2)}s` : "—"}</strong></span><span>Words <strong>{response?.word_count ?? "—"}</strong></span></div>{response?.scores && <div className="admin-score-chips">{Object.entries(response.scores).map(([key, value]) => <span key={key}>{key.replaceAll("_", " ")}: <strong>{Number.isFinite(Number(value)) ? Number(value).toFixed(2) : String(value)}</strong></span>)}</div>}<div className="admin-response-text">{response?.response || response?.error || "No response content."}</div></article>)}
+          </div>
+          <div className="admin-conversation-modal-footer"><button type="button" className="admin-delete-conversation-button" onClick={() => deleteConversation(selectedConversation)}><Trash2 size={16}/> Delete Conversation</button><button type="button" className="admin-filter-button" onClick={() => setSelectedConversation(null)}>Close</button></div>
+        </div>
+      </div>}
+    </section>
+  );
+
+
   // ==========================================================
   // MODULE PLACEHOLDER
   // ==========================================================
@@ -2127,7 +2319,9 @@ function AdminDashboard() {
                 ? renderUsers()
                 : activeSection === "models"
                   ? renderModels()
-                  : renderModulePlaceholder()}
+                  : activeSection === "conversations"
+                    ? renderConversations()
+                    : renderModulePlaceholder()}
 
         </div>
 
@@ -3421,6 +3615,57 @@ function AdminDashboard() {
         .admin-model-empty { grid-column: 1 / -1; min-height: 180px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px dashed #d1d5db; border-radius: 13px; color: #6b7280; background: #fff; font-size: 12px; }
         @media (max-width: 900px) { .admin-model-grid { grid-template-columns: 1fr; } }
         @media (max-width: 600px) { .admin-model-summary { grid-template-columns: 1fr; } .admin-model-actions { flex-direction: column; } }
+
+
+        /* ==================================================
+           CONVERSATIONS
+        ================================================== */
+        .admin-conversations-page { width: 100%; }
+        .admin-conversation-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+        .admin-conversation-stats > div { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; align-items:center; padding:15px 17px; border:1px solid #e5e7eb; border-radius:12px; background:#fff; }
+        .admin-conversation-stats svg { grid-row:1 / 3; color:#2563eb; }
+        .admin-conversation-stats span { color:#6b7280; font-size:10px; }
+        .admin-conversation-stats strong { font-size:20px; }
+        .admin-conversation-toolbar { display:grid; grid-template-columns:minmax(260px,1fr) repeat(3,150px) auto; gap:9px; margin-bottom:14px; }
+        .admin-conversation-toolbar select { min-height:40px; padding:0 10px; border:1px solid #dbe1e8; border-radius:9px; background:#fff; color:#374151; font-size:11px; }
+        .admin-conversation-card { overflow:hidden; border:1px solid #e5e7eb; border-radius:12px; background:#fff; }
+        .admin-conversation-table td { vertical-align:middle; }
+        .admin-conversation-prompt { min-width:240px; max-width:390px; }
+        .admin-conversation-prompt strong, .admin-conversation-prompt span, .admin-conversation-mode { display:block; }
+        .admin-conversation-prompt strong { margin-bottom:4px; font-size:11px; }
+        .admin-conversation-prompt span { overflow:hidden; color:#4b5563; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+        .admin-conversation-mode { margin-top:5px; color:#6b7280; font-size:9px; }
+        .admin-muted { color:#9ca3af; font-size:10px; }
+        .admin-conversation-modal-backdrop { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:20px; background:rgba(17,24,39,.58); backdrop-filter:blur(4px); }
+        .admin-conversation-modal { width:min(920px,100%); max-height:90vh; overflow:auto; border-radius:16px; background:#f8fafc; box-shadow:0 24px 70px rgba(0,0,0,.25); }
+        .admin-conversation-modal-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 22px; border-bottom:1px solid #e5e7eb; background:rgba(255,255,255,.96); }
+        .admin-conversation-modal-head h2 { margin:4px 0 0; font-size:19px; }
+        .admin-conversation-modal-head > button { width:36px; height:36px; display:grid; place-items:center; border:1px solid #e5e7eb; border-radius:9px; background:#fff; cursor:pointer; }
+        .admin-conversation-detail-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:18px 22px 0; }
+        .admin-conversation-detail-grid > div { padding:12px; border:1px solid #e5e7eb; border-radius:10px; background:#fff; }
+        .admin-conversation-detail-grid span, .admin-conversation-detail-grid strong { display:block; }
+        .admin-conversation-detail-grid span { margin-bottom:5px; color:#6b7280; font-size:9px; text-transform:uppercase; }
+        .admin-conversation-detail-grid strong { overflow-wrap:anywhere; font-size:11px; }
+        .admin-conversation-prompt-box { margin:12px 22px; padding:14px; border:1px solid #dbeafe; border-radius:11px; background:#eff6ff; }
+        .admin-conversation-prompt-box span { color:#2563eb; font-size:9px; font-weight:800; text-transform:uppercase; }
+        .admin-conversation-prompt-box p { margin:7px 0 0; color:#1f2937; font-size:12px; line-height:1.6; white-space:pre-wrap; }
+        .admin-response-list { display:grid; gap:11px; padding:0 22px 20px; }
+        .admin-response-card { padding:15px; border:1px solid #e5e7eb; border-radius:12px; background:#fff; }
+        .admin-response-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+        .admin-response-head > div { display:flex; align-items:center; gap:7px; }
+        .admin-response-head strong { font-size:12px; }
+        .admin-response-head > span { padding:4px 7px; border-radius:999px; font-size:8px; font-weight:800; text-transform:uppercase; }
+        .admin-response-head .success { background:#dcfce7; color:#166534; } .admin-response-head .failed { background:#fee2e2; color:#991b1b; }
+        .admin-response-metrics { display:flex; flex-wrap:wrap; gap:12px; margin-top:11px; color:#6b7280; font-size:9px; }
+        .admin-response-metrics strong { color:#111827; }
+        .admin-score-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+        .admin-score-chips span { padding:5px 7px; border-radius:6px; background:#f3f4f6; color:#4b5563; font-size:8px; text-transform:capitalize; }
+        .admin-response-text { margin-top:11px; padding:12px; border-radius:8px; background:#f8fafc; color:#374151; font-size:11px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+        .admin-conversation-modal-footer { position:sticky; bottom:0; display:flex; justify-content:flex-end; gap:8px; padding:14px 22px; border-top:1px solid #e5e7eb; background:#fff; }
+        .admin-delete-conversation-button { min-height:38px; padding:0 12px; display:inline-flex; align-items:center; gap:6px; border:1px solid #fecaca; border-radius:8px; background:#fff; color:#b91c1c; font-size:10px; font-weight:700; cursor:pointer; }
+        @media (max-width:1100px) { .admin-conversation-toolbar { grid-template-columns:1fr 1fr 1fr; } .admin-conversation-toolbar .admin-user-search { grid-column:1 / -1; } .admin-conversation-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+        @media (max-width:700px) { .admin-conversation-stats, .admin-conversation-detail-grid { grid-template-columns:1fr 1fr; } .admin-conversation-toolbar { grid-template-columns:1fr; } .admin-conversation-toolbar .admin-user-search { grid-column:auto; } .admin-conversation-modal-backdrop { padding:0; } .admin-conversation-modal { width:100%; height:100%; max-height:100vh; border-radius:0; } }
+        @media (max-width:460px) { .admin-conversation-stats, .admin-conversation-detail-grid { grid-template-columns:1fr; } .admin-conversation-modal-footer { flex-direction:column; } .admin-conversation-modal-footer button { justify-content:center; } }
 
         /* ==================================================
            MODULE PLACEHOLDER
