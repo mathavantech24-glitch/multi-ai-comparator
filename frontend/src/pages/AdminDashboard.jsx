@@ -436,6 +436,15 @@ function AdminDashboard() {
   const [analyticsShowValues, setAnalyticsShowValues] = useState(true);
 
   // ==========================================================
+  // SYSTEM HEALTH STATE
+  // ==========================================================
+  const [systemHealth, setSystemHealth] = useState(null);
+  const [systemHealthHistory, setSystemHealthHistory] = useState([]);
+  const [systemHealthLoading, setSystemHealthLoading] = useState(false);
+  const [systemHealthError, setSystemHealthError] = useState("");
+  const [healthHistoryLimit, setHealthHistoryLimit] = useState(50);
+
+  // ==========================================================
   // CURRENT MENU
   // ==========================================================
 
@@ -499,6 +508,43 @@ function AdminDashboard() {
 
     return data;
   }, []);
+
+  // ==========================================================
+  // SYSTEM HEALTH API
+  // ==========================================================
+  const loadSystemHealth = useCallback(async ({ manualRefresh = false } = {}) => {
+    setSystemHealthLoading(true);
+    setSystemHealthError("");
+
+    try {
+      const [healthData, historyData] = await Promise.all([
+        adminRequest("/admin/system-health"),
+        adminRequest(`/admin/system-health/history?limit=${healthHistoryLimit}`),
+      ]);
+
+      setSystemHealth(healthData?.health || healthData || null);
+      setSystemHealthHistory(
+        Array.isArray(historyData?.history) ? historyData.history : []
+      );
+
+      if (manualRefresh) {
+        setLastUpdated(new Date());
+      }
+    } catch (requestError) {
+      console.error("Unable to load system health:", requestError);
+      setSystemHealthError(
+        requestError?.message || "Unable to load system health."
+      );
+    } finally {
+      setSystemHealthLoading(false);
+    }
+  }, [adminRequest, healthHistoryLimit]);
+
+  useEffect(() => {
+    if (activeSection === "health") {
+      loadSystemHealth();
+    }
+  }, [activeSection, loadSystemHealth]);
 
   // ==========================================================
   // LOAD ADMIN OVERVIEW
@@ -4035,6 +4081,304 @@ function AdminDashboard() {
     );
   };
 
+
+  // ==========================================================
+  // SYSTEM HEALTH MODULE
+  // ==========================================================
+  const renderSystemHealth = () => {
+    const health = systemHealth || {};
+    const healthServices = health?.services || {};
+    const counts = health?.counts || {};
+    const runtime = health?.runtime || {};
+    const overall = String(health?.overall_status || "checking").toLowerCase();
+
+    const serviceRows = [
+      ["Backend API", healthServices.backend_api, Server],
+      ["MongoDB", healthServices.database, Database],
+      ["Authentication", healthServices.authentication, ShieldCheck],
+      ["Gemini", healthServices.gemini, Bot],
+      ["OpenRouter", healthServices.openrouter, Bot],
+      ["Web Search", healthServices.web_search, Search],
+      ["Image Generation", healthServices.image_generation, Image],
+      ["Document Analysis", healthServices.document_analysis, FileText],
+    ];
+
+    const statusLabel =
+      overall === "operational"
+        ? "Operational"
+        : overall === "degraded"
+          ? "Degraded"
+          : overall === "down"
+            ? "Down"
+            : "Checking";
+
+    const maxLatency = Math.max(
+      1,
+      ...systemHealthHistory.map((item) =>
+        Number(item?.response_time_ms) || 0
+      )
+    );
+
+    return (
+      <section className="admin-system-health-page">
+        <div className="admin-users-heading">
+          <div>
+            <span className="admin-eyebrow">SYSTEM MONITORING</span>
+            <h1>System Health</h1>
+            <p>
+              Monitor backend services, database latency, integrations and
+              recent health-check performance.
+            </p>
+          </div>
+
+          <div className="admin-health-actions">
+            <select
+              value={healthHistoryLimit}
+              onChange={(event) =>
+                setHealthHistoryLimit(Number(event.target.value))
+              }
+              disabled={systemHealthLoading}
+              aria-label="Health history limit"
+            >
+              <option value={20}>Last 20 checks</option>
+              <option value={50}>Last 50 checks</option>
+              <option value={100}>Last 100 checks</option>
+              <option value={200}>Last 200 checks</option>
+            </select>
+
+            <button
+              type="button"
+              className="admin-refresh-button"
+              disabled={systemHealthLoading}
+              onClick={() => loadSystemHealth({ manualRefresh: true })}
+            >
+              <RefreshCw
+                size={17}
+                className={systemHealthLoading ? "admin-spin" : ""}
+              />
+              {systemHealthLoading ? "Checking..." : "Refresh Health"}
+            </button>
+          </div>
+        </div>
+
+        {systemHealthError && (
+          <div className="admin-error">
+            <ShieldCheck size={20} />
+            <div>
+              <strong>System Health API</strong>
+              <span>{systemHealthError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadSystemHealth({ manualRefresh: true })}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className={`admin-health-hero ${overall}`}>
+          <div className="admin-health-hero-icon">
+            <Activity size={30} />
+          </div>
+          <div>
+            <span>Overall system status</span>
+            <h2>{systemHealthLoading && !systemHealth ? "Checking..." : statusLabel}</h2>
+            <p>
+              {health?.checked_at
+                ? `Last checked ${new Date(health.checked_at).toLocaleString()}`
+                : "Waiting for the first system health check."}
+            </p>
+          </div>
+          <div className="admin-health-hero-time">
+            <span>Health check response</span>
+            <strong>
+              {health?.response_time_ms != null
+                ? `${Number(health.response_time_ms).toFixed(2)} ms`
+                : "—"}
+            </strong>
+          </div>
+        </div>
+
+        <div className="admin-health-summary-grid">
+          <article>
+            <Database size={19} />
+            <span>MongoDB latency</span>
+            <strong>
+              {healthServices?.database?.latency_ms != null
+                ? `${Number(healthServices.database.latency_ms).toFixed(2)} ms`
+                : "—"}
+            </strong>
+          </article>
+          <article>
+            <Users size={19} />
+            <span>Users</span>
+            <strong>{counts?.users != null ? formatNumber(counts.users) : "—"}</strong>
+          </article>
+          <article>
+            <MessageSquare size={19} />
+            <span>Conversations</span>
+            <strong>
+              {counts?.conversations != null
+                ? formatNumber(counts.conversations)
+                : "—"}
+            </strong>
+          </article>
+          <article>
+            <Image size={19} />
+            <span>Generated images</span>
+            <strong>
+              {counts?.generated_images != null
+                ? formatNumber(counts.generated_images)
+                : "—"}
+            </strong>
+          </article>
+          <article>
+            <Search size={19} />
+            <span>Web searches</span>
+            <strong>
+              {counts?.web_searches != null
+                ? formatNumber(counts.web_searches)
+                : "—"}
+            </strong>
+          </article>
+        </div>
+
+        <div className="admin-health-layout">
+          <div className="admin-panel admin-health-services-panel">
+            <div className="admin-panel-header">
+              <div>
+                <h2>Service Status</h2>
+                <p>Current backend and integration availability</p>
+              </div>
+              <Server size={20} />
+            </div>
+
+            <div className="admin-health-service-grid">
+              {serviceRows.map(([label, service, Icon]) => {
+                const rawStatus = String(service?.status || "checking").toLowerCase();
+                const visualStatus =
+                  rawStatus === "operational" || rawStatus === "online" || rawStatus === "healthy"
+                    ? "online"
+                    : rawStatus === "down" || rawStatus === "offline" || rawStatus === "unavailable"
+                      ? "offline"
+                      : rawStatus === "degraded"
+                        ? "degraded"
+                        : "checking";
+
+                return (
+                  <article className="admin-health-service-card" key={label}>
+                    <div className="admin-health-service-top">
+                      <div className="admin-health-service-icon">
+                        <Icon size={18} />
+                      </div>
+                      <span className={`admin-health-pill ${visualStatus}`}>
+                        <i />
+                        {rawStatus === "operational"
+                          ? "Operational"
+                          : rawStatus === "degraded"
+                            ? "Degraded"
+                            : rawStatus === "down"
+                              ? "Down"
+                              : rawStatus === "unavailable"
+                                ? "Unavailable"
+                                : rawStatus === "checking"
+                                  ? "Checking"
+                                  : rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1)}
+                      </span>
+                    </div>
+                    <h3>{service?.name || label}</h3>
+                    <p>{service?.detail || "No service detail available."}</p>
+                    {service?.latency_ms != null && (
+                      <small>
+                        Latency: {Number(service.latency_ms).toFixed(2)} ms
+                      </small>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="admin-panel admin-health-runtime-panel">
+            <div className="admin-panel-header">
+              <div>
+                <h2>Runtime</h2>
+                <p>Backend environment information</p>
+              </div>
+              <Gauge size={20} />
+            </div>
+
+            <div className="admin-health-runtime-list">
+              <div><span>Python</span><strong>{runtime?.python || "—"}</strong></div>
+              <div><span>Platform</span><strong>{runtime?.platform || "—"}</strong></div>
+              <div><span>Release</span><strong>{runtime?.platform_release || "—"}</strong></div>
+              <div>
+                <span>History samples</span>
+                <strong>{formatNumber(systemHealthHistory.length)}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="admin-panel admin-health-history-panel">
+          <div className="admin-panel-header">
+            <div>
+              <h2>Health Check Timeline</h2>
+              <p>Recent backend health-check response times</p>
+            </div>
+            <Activity size={20} />
+          </div>
+
+          {systemHealthHistory.length === 0 ? (
+            <div className="admin-health-empty">
+              {systemHealthLoading
+                ? "Loading health history..."
+                : "No health history is available yet. Refresh to create a snapshot."}
+            </div>
+          ) : (
+            <>
+              <div className="admin-health-chart">
+                {systemHealthHistory.map((item, index) => {
+                  const latency = Number(item?.response_time_ms) || 0;
+                  const itemStatus = String(item?.overall_status || "checking").toLowerCase();
+                  const height = Math.max(6, (latency / maxLatency) * 100);
+
+                  return (
+                    <div
+                      className="admin-health-chart-column"
+                      key={item?.id || `${item?.checked_at || "health"}-${index}`}
+                      title={`${item?.checked_at ? new Date(item.checked_at).toLocaleString() : "Health check"} · ${latency.toFixed(2)} ms · ${itemStatus}`}
+                    >
+                      <span
+                        className={`admin-health-chart-bar ${itemStatus}`}
+                        style={{ height: `${height}%` }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="admin-health-chart-footer">
+                <span>
+                  {systemHealthHistory[0]?.checked_at
+                    ? new Date(systemHealthHistory[0].checked_at).toLocaleString()
+                    : "Older"}
+                </span>
+                <strong>Response time (ms)</strong>
+                <span>
+                  {systemHealthHistory.at(-1)?.checked_at
+                    ? new Date(systemHealthHistory.at(-1).checked_at).toLocaleString()
+                    : "Latest"}
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    );
+  };
+
   // ==========================================================
   // MODULE PLACEHOLDER
   // ==========================================================
@@ -4375,7 +4719,9 @@ function AdminDashboard() {
                         ? renderWebSearch()
                         : activeSection === "analytics"
                           ? renderAnalytics()
-                          : renderModulePlaceholder()}
+                          : activeSection === "health"
+                            ? renderSystemHealth()
+                            : renderModulePlaceholder()}
 
         </div>
 
@@ -7263,6 +7609,346 @@ function AdminDashboard() {
         @media (max-width: 430px) {
           .admin-analytics-stat-grid,
           .admin-analytics-user-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        /* ==================================================
+           SYSTEM HEALTH
+        ================================================== */
+
+        .admin-system-health-page {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+
+        .admin-health-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .admin-health-actions select {
+          min-height: 40px;
+          padding: 0 12px;
+          border: 1px solid #dbe2ea;
+          border-radius: 9px;
+          background: #fff;
+          color: #334155;
+          outline: none;
+        }
+
+        .admin-health-hero {
+          display: grid;
+          grid-template-columns: auto 1fr auto;
+          align-items: center;
+          gap: 16px;
+          padding: 22px;
+          border: 1px solid #dbe2ea;
+          border-radius: 15px;
+          background: #fff;
+        }
+
+        .admin-health-hero.operational {
+          border-color: #bbf7d0;
+          background: #f0fdf4;
+        }
+
+        .admin-health-hero.degraded {
+          border-color: #fde68a;
+          background: #fffbeb;
+        }
+
+        .admin-health-hero.down {
+          border-color: #fecaca;
+          background: #fef2f2;
+        }
+
+        .admin-health-hero-icon {
+          display: grid;
+          width: 54px;
+          height: 54px;
+          place-items: center;
+          border-radius: 14px;
+          background: #fff;
+          color: #2563eb;
+          box-shadow: 0 5px 18px rgba(15, 23, 42, 0.08);
+        }
+
+        .admin-health-hero span,
+        .admin-health-hero p {
+          color: #64748b;
+        }
+
+        .admin-health-hero h2 {
+          margin: 3px 0;
+          color: #0f172a;
+          font-size: 24px;
+        }
+
+        .admin-health-hero p {
+          margin: 0;
+          font-size: 12px;
+        }
+
+        .admin-health-hero-time {
+          text-align: right;
+        }
+
+        .admin-health-hero-time strong {
+          display: block;
+          margin-top: 4px;
+          color: #0f172a;
+          font-size: 20px;
+        }
+
+        .admin-health-summary-grid {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .admin-health-summary-grid article {
+          padding: 16px;
+          border: 1px solid #e5eaf2;
+          border-radius: 12px;
+          background: #fff;
+        }
+
+        .admin-health-summary-grid article svg {
+          margin-bottom: 12px;
+          color: #2563eb;
+        }
+
+        .admin-health-summary-grid span,
+        .admin-health-summary-grid strong {
+          display: block;
+        }
+
+        .admin-health-summary-grid span {
+          color: #64748b;
+          font-size: 12px;
+        }
+
+        .admin-health-summary-grid strong {
+          margin-top: 5px;
+          color: #0f172a;
+          font-size: 20px;
+        }
+
+        .admin-health-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 2fr) minmax(250px, 0.75fr);
+          gap: 18px;
+        }
+
+        .admin-health-service-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .admin-health-service-card {
+          padding: 15px;
+          border: 1px solid #e5eaf2;
+          border-radius: 12px;
+          background: #f8fafc;
+        }
+
+        .admin-health-service-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+
+        .admin-health-service-icon {
+          display: grid;
+          width: 36px;
+          height: 36px;
+          place-items: center;
+          border-radius: 10px;
+          background: #fff;
+          color: #2563eb;
+        }
+
+        .admin-health-service-card h3 {
+          margin: 12px 0 4px;
+          color: #0f172a;
+          font-size: 14px;
+        }
+
+        .admin-health-service-card p {
+          min-height: 34px;
+          margin: 0;
+          color: #64748b;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        .admin-health-service-card small {
+          display: block;
+          margin-top: 9px;
+          color: #475569;
+        }
+
+        .admin-health-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5px 8px;
+          border-radius: 999px;
+          background: #f1f5f9;
+          color: #64748b;
+          font-size: 10px;
+          font-weight: 700;
+        }
+
+        .admin-health-pill i {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: currentColor;
+        }
+
+        .admin-health-pill.online {
+          background: #dcfce7;
+          color: #15803d;
+        }
+
+        .admin-health-pill.degraded {
+          background: #fef3c7;
+          color: #b45309;
+        }
+
+        .admin-health-pill.offline {
+          background: #fee2e2;
+          color: #b91c1c;
+        }
+
+        .admin-health-runtime-list > div {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 0;
+          border-bottom: 1px solid #eef2f7;
+        }
+
+        .admin-health-runtime-list > div:last-child {
+          border-bottom: 0;
+        }
+
+        .admin-health-runtime-list span {
+          color: #64748b;
+          font-size: 12px;
+        }
+
+        .admin-health-runtime-list strong {
+          color: #0f172a;
+          font-size: 12px;
+          text-align: right;
+        }
+
+        .admin-health-chart {
+          display: flex;
+          align-items: flex-end;
+          gap: 3px;
+          height: 210px;
+          padding: 18px 8px 0;
+          border-bottom: 1px solid #dbe2ea;
+          background:
+            linear-gradient(to bottom, #eef2f7 1px, transparent 1px);
+          background-size: 100% 25%;
+        }
+
+        .admin-health-chart-column {
+          display: flex;
+          flex: 1 1 0;
+          align-items: flex-end;
+          height: 100%;
+          min-width: 2px;
+        }
+
+        .admin-health-chart-bar {
+          display: block;
+          width: 100%;
+          min-height: 6px;
+          border-radius: 4px 4px 0 0;
+          background: #2563eb;
+        }
+
+        .admin-health-chart-bar.degraded {
+          background: #d97706;
+        }
+
+        .admin-health-chart-bar.down {
+          background: #dc2626;
+        }
+
+        .admin-health-chart-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 10px;
+          color: #64748b;
+          font-size: 10px;
+        }
+
+        .admin-health-chart-footer strong {
+          color: #475569;
+        }
+
+        .admin-health-empty {
+          display: grid;
+          min-height: 180px;
+          place-items: center;
+          color: #64748b;
+          font-size: 13px;
+        }
+
+        @media (max-width: 1200px) {
+          .admin-health-summary-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+
+          .admin-health-layout {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        @media (max-width: 760px) {
+          .admin-health-actions {
+            width: 100%;
+            flex-direction: column;
+            align-items: stretch;
+          }
+
+          .admin-health-actions select,
+          .admin-health-actions .admin-refresh-button {
+            width: 100%;
+          }
+
+          .admin-health-hero {
+            grid-template-columns: auto 1fr;
+          }
+
+          .admin-health-hero-time {
+            grid-column: 1 / -1;
+            text-align: left;
+          }
+
+          .admin-health-summary-grid,
+          .admin-health-service-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 480px) {
+          .admin-health-summary-grid,
+          .admin-health-service-grid {
             grid-template-columns: 1fr;
           }
         }
