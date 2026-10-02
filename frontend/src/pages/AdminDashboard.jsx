@@ -388,6 +388,21 @@ function AdminDashboard() {
   const [conversationPagination, setConversationPagination] = useState({ page: 1, limit: 20, total: 0, total_pages: 0, has_previous: false, has_next: false });
 
   // ==========================================================
+  // IMAGE MANAGEMENT STATE
+  // ==========================================================
+  const [adminImages, setAdminImages] = useState([]);
+  const [imagesLoading, setImagesLoading] = useState(false);
+  const [imagesError, setImagesError] = useState("");
+  const [imageSearch, setImageSearch] = useState("");
+  const [imagePage, setImagePage] = useState(1);
+  const [imageActionId, setImageActionId] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePagination, setImagePagination] = useState({
+    page: 1, limit: 12, total: 0, total_pages: 0,
+    has_previous: false, has_next: false,
+  });
+
+  // ==========================================================
   // CURRENT MENU
   // ==========================================================
 
@@ -1994,6 +2009,706 @@ function AdminDashboard() {
 
 
   // ==========================================================
+  // IMAGES API + MODULE
+  // ==========================================================
+  const normalizeAdminImageUrl = (value) => {
+    if (!value) return "";
+    const url = String(value);
+    if (/^https?:\/\//i.test(url) || url.startsWith("data:") || url.startsWith("blob:")) {
+      return url;
+    }
+    return `${API_BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
+  };
+
+  const getAdminImageId = (item) =>
+    String(item?.id || item?._id || item?.image_id || "");
+
+  const getAdminImageUrl = (item) =>
+    normalizeAdminImageUrl(
+      item?.image_url || item?.url || item?.file_url || item?.path
+    );
+
+  const getAdminImagePrompt = (item) =>
+    String(item?.prompt || item?.description || item?.input || "No prompt stored.");
+
+  const getAdminImageUser = (item) =>
+    String(
+      item?.user?.name ||
+      item?.user_name ||
+      item?.user?.email ||
+      item?.user_email ||
+      item?.user_id ||
+      "Unknown user"
+    );
+
+  const getAdminImageModel = (item) =>
+    String(item?.model || item?.model_name || item?.provider || "Image model");
+
+  const loadAdminImages = useCallback(
+    async ({ page = 1 } = {}) => {
+      setImagesLoading(true);
+      setImagesError("");
+
+      try {
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("limit", "12");
+
+        if (imageSearch.trim()) {
+          params.set("search", imageSearch.trim());
+        }
+
+        const data = await adminRequest(
+          `/admin/images?${params.toString()}`
+        );
+
+        const rows =
+          data?.images ||
+          data?.items ||
+          data?.image_history ||
+          [];
+
+        const pagination = data?.pagination || {};
+
+        setAdminImages(
+          Array.isArray(rows) ? rows : []
+        );
+
+        setImagePagination({
+          page: pagination.page ?? page,
+          limit: pagination.limit ?? 12,
+          total:
+            pagination.total ??
+            data?.total ??
+            rows.length,
+          total_pages:
+            pagination.total_pages ??
+            Math.max(
+              1,
+              Math.ceil(
+                (data?.total ?? rows.length) / 12
+              )
+            ),
+          has_previous: Boolean(
+            pagination.has_previous ??
+            page > 1
+          ),
+          has_next: Boolean(
+            pagination.has_next ??
+            (
+              pagination.total_pages
+                ? page < pagination.total_pages
+                : false
+            )
+          ),
+        });
+
+        setImagePage(page);
+      } catch (requestError) {
+        console.error(
+          "Unable to load admin images:",
+          requestError
+        );
+
+        setImagesError(
+          requestError?.message ||
+          "Unable to load generated images."
+        );
+      } finally {
+        setImagesLoading(false);
+      }
+    },
+    [adminRequest, imageSearch]
+  );
+
+  useEffect(() => {
+    if (activeSection === "images") {
+      loadAdminImages({ page: 1 });
+    }
+  }, [activeSection, loadAdminImages]);
+
+  const deleteAdminImage = async (item) => {
+    const id = getAdminImageId(item);
+
+    if (!id) return;
+
+    if (
+      !window.confirm(
+        "Permanently delete this generated image?\n\nThis action cannot be undone."
+      )
+    ) {
+      return;
+    }
+
+    setImageActionId(id);
+
+    try {
+      await adminRequest(
+        `/admin/images/${id}`,
+        { method: "DELETE" }
+      );
+
+      if (
+        getAdminImageId(selectedImage) === id
+      ) {
+        setSelectedImage(null);
+      }
+
+      const nextPage =
+        adminImages.length === 1 &&
+        imagePage > 1
+          ? imagePage - 1
+          : imagePage;
+
+      await Promise.all([
+        loadAdminImages({
+          page: nextPage,
+        }),
+        loadAdminOverview({
+          manualRefresh: true,
+        }),
+      ]);
+    } catch (requestError) {
+      window.alert(
+        requestError?.message ||
+        "Unable to delete image."
+      );
+    } finally {
+      setImageActionId(null);
+    }
+  };
+
+  const renderImages = () => (
+    <section className="admin-images-page">
+
+      <div className="admin-users-heading">
+        <div>
+          <span className="admin-eyebrow">
+            AI IMAGE MANAGEMENT
+          </span>
+
+          <h1>Generated Images</h1>
+
+          <p>
+            Review AI-generated images,
+            prompts, users, models and
+            generation history.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="admin-refresh-button"
+          disabled={imagesLoading}
+          onClick={() =>
+            loadAdminImages({
+              page: imagePage,
+            })
+          }
+        >
+          <RefreshCw
+            size={17}
+            className={
+              imagesLoading
+                ? "admin-spin"
+                : ""
+            }
+          />
+
+          {imagesLoading
+            ? "Refreshing..."
+            : "Refresh"}
+        </button>
+      </div>
+
+      <div className="admin-image-stats">
+        <div>
+          <Image size={19} />
+          <span>Total Images</span>
+          <strong>
+            {formatNumber(
+              imagePagination.total ||
+              stats.images
+            )}
+          </strong>
+        </div>
+
+        <div>
+          <Activity size={19} />
+          <span>Current Page</span>
+          <strong>
+            {formatNumber(
+              adminImages.length
+            )}
+          </strong>
+        </div>
+
+        <div>
+          <Users size={19} />
+          <span>Users / Owners</span>
+          <strong>
+            {
+              new Set(
+                adminImages
+                  .map(getAdminImageUser)
+                  .filter(Boolean)
+              ).size
+            }
+          </strong>
+        </div>
+
+        <div>
+          <Bot size={19} />
+          <span>Models on Page</span>
+          <strong>
+            {
+              new Set(
+                adminImages
+                  .map(getAdminImageModel)
+                  .filter(Boolean)
+              ).size
+            }
+          </strong>
+        </div>
+      </div>
+
+      <div className="admin-image-toolbar">
+        <div className="admin-user-search admin-image-search">
+          <Search size={17} />
+
+          <input
+            type="text"
+            value={imageSearch}
+            placeholder="Search prompt, user or model..."
+            onChange={(event) =>
+              setImageSearch(
+                event.target.value
+              )
+            }
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                loadAdminImages({
+                  page: 1,
+                });
+              }
+            }}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="admin-filter-button"
+          onClick={() =>
+            loadAdminImages({
+              page: 1,
+            })
+          }
+        >
+          Search
+        </button>
+      </div>
+
+      {imagesError && (
+        <div className="admin-error">
+          <ShieldCheck size={20} />
+
+          <div>
+            <strong>
+              Images API
+            </strong>
+
+            <span>
+              {imagesError}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              loadAdminImages({
+                page: imagePage,
+              })
+            }
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {imagesLoading &&
+      adminImages.length === 0 ? (
+        <div className="admin-image-empty">
+          <RefreshCw
+            size={22}
+            className="admin-spin"
+          />
+          Loading generated images...
+        </div>
+      ) : adminImages.length === 0 ? (
+        <div className="admin-image-empty">
+          <Image size={34} />
+
+          <strong>
+            No generated images found
+          </strong>
+
+          <span>
+            Generated images will appear
+            here when the admin Images API
+            returns image history.
+          </span>
+        </div>
+      ) : (
+        <div className="admin-image-grid">
+          {adminImages.map(
+            (item, index) => {
+              const id =
+                getAdminImageId(item) ||
+                String(index);
+
+              const url =
+                getAdminImageUrl(item);
+
+              const busy =
+                imageActionId === id;
+
+              return (
+                <article
+                  className="admin-image-card"
+                  key={id}
+                >
+                  <button
+                    type="button"
+                    className="admin-image-preview"
+                    title="View image details"
+                    onClick={() =>
+                      setSelectedImage(item)
+                    }
+                  >
+                    {url ? (
+                      <img
+                        src={url}
+                        alt={
+                          getAdminImagePrompt(
+                            item
+                          )
+                        }
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="admin-image-missing">
+                        <Image size={34} />
+                        <span>
+                          Image unavailable
+                        </span>
+                      </div>
+                    )}
+                  </button>
+
+                  <div className="admin-image-card-body">
+                    <div className="admin-image-card-meta">
+                      <span>
+                        {getAdminImageModel(
+                          item
+                        )}
+                      </span>
+
+                      <small>
+                        {item?.created_at
+                          ? new Date(
+                              item.created_at
+                            ).toLocaleDateString()
+                          : "—"}
+                      </small>
+                    </div>
+
+                    <h3>
+                      {getAdminImagePrompt(
+                        item
+                      )}
+                    </h3>
+
+                    <p>
+                      {getAdminImageUser(
+                        item
+                      )}
+                    </p>
+
+                    <div className="admin-image-card-actions">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedImage(
+                            item
+                          )
+                        }
+                      >
+                        <Image size={15} />
+                        Details
+                      </button>
+
+                      {url && (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open
+                        </a>
+                      )}
+
+                      <button
+                        type="button"
+                        className="admin-delete-user"
+                        disabled={busy}
+                        onClick={() =>
+                          deleteAdminImage(
+                            item
+                          )
+                        }
+                      >
+                        {busy ? (
+                          <RefreshCw
+                            size={15}
+                            className="admin-spin"
+                          />
+                        ) : (
+                          <Trash2
+                            size={15}
+                          />
+                        )}
+
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            }
+          )}
+        </div>
+      )}
+
+      <div className="admin-pagination admin-image-pagination">
+        <span>
+          Page{" "}
+          {imagePagination.page || 1}
+          {" "}of{" "}
+          {Math.max(
+            imagePagination.total_pages ||
+            1,
+            1
+          )}
+          {" "}·{" "}
+          {formatNumber(
+            imagePagination.total
+          )}
+          {" "}images
+        </span>
+
+        <div>
+          <button
+            type="button"
+            disabled={
+              imagesLoading ||
+              !imagePagination.has_previous
+            }
+            onClick={() =>
+              loadAdminImages({
+                page: Math.max(
+                  1,
+                  imagePage - 1
+                ),
+              })
+            }
+          >
+            <ChevronLeft size={16} />
+            Previous
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              imagesLoading ||
+              !imagePagination.has_next
+            }
+            onClick={() =>
+              loadAdminImages({
+                page: imagePage + 1,
+              })
+            }
+          >
+            Next
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+
+      {selectedImage && (
+        <div
+          className="admin-conversation-modal-backdrop"
+          onMouseDown={(event) => {
+            if (
+              event.target ===
+              event.currentTarget
+            ) {
+              setSelectedImage(null);
+            }
+          }}
+        >
+          <div className="admin-conversation-modal admin-image-modal">
+
+            <div className="admin-conversation-modal-head">
+              <div>
+                <span className="admin-eyebrow">
+                  IMAGE DETAILS
+                </span>
+
+                <h2>
+                  Generated Image
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedImage(null)
+                }
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="admin-image-modal-content">
+
+              <div className="admin-image-modal-preview">
+                {getAdminImageUrl(
+                  selectedImage
+                ) ? (
+                  <img
+                    src={
+                      getAdminImageUrl(
+                        selectedImage
+                      )
+                    }
+                    alt={
+                      getAdminImagePrompt(
+                        selectedImage
+                      )
+                    }
+                  />
+                ) : (
+                  <div className="admin-image-missing">
+                    <Image size={42} />
+                    <span>
+                      Image unavailable
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="admin-image-detail-grid">
+                <div>
+                  <span>User</span>
+                  <strong>
+                    {getAdminImageUser(
+                      selectedImage
+                    )}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Model</span>
+                  <strong>
+                    {getAdminImageModel(
+                      selectedImage
+                    )}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Created</span>
+                  <strong>
+                    {selectedImage?.created_at
+                      ? new Date(
+                          selectedImage.created_at
+                        ).toLocaleString()
+                      : "—"}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Image ID</span>
+                  <strong>
+                    {getAdminImageId(
+                      selectedImage
+                    ) || "—"}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="admin-conversation-prompt-box">
+                <span>Prompt</span>
+
+                <p>
+                  {getAdminImagePrompt(
+                    selectedImage
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="admin-conversation-modal-footer">
+              <button
+                type="button"
+                className="admin-delete-conversation-button"
+                onClick={() =>
+                  deleteAdminImage(
+                    selectedImage
+                  )
+                }
+              >
+                <Trash2 size={16} />
+                Delete Image
+              </button>
+
+              {getAdminImageUrl(
+                selectedImage
+              ) && (
+                <a
+                  className="admin-filter-button admin-image-open-link"
+                  href={
+                    getAdminImageUrl(
+                      selectedImage
+                    )
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open Full Image
+                </a>
+              )}
+
+              <button
+                type="button"
+                className="admin-filter-button"
+                onClick={() =>
+                  setSelectedImage(null)
+                }
+              >
+                Close
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+    </section>
+  );
+
+
+  // ==========================================================
   // MODULE PLACEHOLDER
   // ==========================================================
 
@@ -2347,7 +3062,9 @@ function AdminDashboard() {
                   ? renderModels()
                   : activeSection === "conversations"
                     ? renderConversations()
-                    : renderModulePlaceholder()}
+                    : activeSection === "images"
+                      ? renderImages()
+                      : renderModulePlaceholder()}
 
         </div>
 
@@ -3956,6 +4673,320 @@ function AdminDashboard() {
             display: none;
           }
 
+        }
+
+
+        /* ==================================================
+           IMAGE MANAGEMENT
+        ================================================== */
+
+        .admin-images-page {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+
+        .admin-image-stats {
+          display: grid;
+          grid-template-columns:
+            repeat(4, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        .admin-image-stats > div {
+          min-height: 104px;
+          padding: 18px;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          background: #ffffff;
+          display: grid;
+          grid-template-columns: auto 1fr;
+          align-items: center;
+          gap: 7px 10px;
+          box-shadow:
+            0 8px 24px
+            rgba(15, 23, 42, 0.04);
+        }
+
+        .admin-image-stats svg {
+          grid-row: 1 / span 2;
+          color: #4f46e5;
+        }
+
+        .admin-image-stats span {
+          color: #6b7280;
+          font-size: 13px;
+          font-weight: 600;
+        }
+
+        .admin-image-stats strong {
+          color: #111827;
+          font-size: 25px;
+        }
+
+        .admin-image-toolbar {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .admin-image-search {
+          flex: 1;
+          max-width: 620px;
+        }
+
+        .admin-image-grid {
+          display: grid;
+          grid-template-columns:
+            repeat(3, minmax(0, 1fr));
+          gap: 18px;
+        }
+
+        .admin-image-card {
+          overflow: hidden;
+          border: 1px solid #e5e7eb;
+          border-radius: 18px;
+          background: #ffffff;
+          box-shadow:
+            0 10px 30px
+            rgba(15, 23, 42, 0.05);
+        }
+
+        .admin-image-preview {
+          width: 100%;
+          height: 230px;
+          padding: 0;
+          border: 0;
+          background: #eef2f7;
+          cursor: pointer;
+          display: block;
+          overflow: hidden;
+        }
+
+        .admin-image-preview img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          object-fit: cover;
+          transition:
+            transform 180ms ease;
+        }
+
+        .admin-image-preview:hover img {
+          transform: scale(1.025);
+        }
+
+        .admin-image-missing {
+          width: 100%;
+          height: 100%;
+          min-height: 180px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          color: #94a3b8;
+          background: #f8fafc;
+        }
+
+        .admin-image-card-body {
+          padding: 16px;
+        }
+
+        .admin-image-card-meta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 9px;
+        }
+
+        .admin-image-card-meta span {
+          padding: 5px 9px;
+          border-radius: 999px;
+          background: #eef2ff;
+          color: #4338ca;
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        .admin-image-card-meta small {
+          color: #9ca3af;
+        }
+
+        .admin-image-card h3 {
+          min-height: 42px;
+          margin: 0;
+          color: #111827;
+          font-size: 14px;
+          line-height: 1.5;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+
+        .admin-image-card p {
+          margin: 8px 0 14px;
+          color: #6b7280;
+          font-size: 12px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .admin-image-card-actions {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        .admin-image-card-actions button,
+        .admin-image-card-actions a {
+          min-height: 34px;
+          padding: 0 10px;
+          border: 1px solid #e5e7eb;
+          border-radius: 9px;
+          background: #ffffff;
+          color: #374151;
+          text-decoration: none;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          cursor: pointer;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .admin-image-card-actions
+        .admin-delete-user {
+          margin-left: auto;
+          color: #dc2626;
+          border-color: #fecaca;
+        }
+
+        .admin-image-empty {
+          min-height: 260px;
+          padding: 30px;
+          border: 1px dashed #d1d5db;
+          border-radius: 18px;
+          background: #ffffff;
+          color: #6b7280;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          text-align: center;
+        }
+
+        .admin-image-empty strong {
+          color: #111827;
+          font-size: 17px;
+        }
+
+        .admin-image-pagination {
+          padding-top: 14px;
+        }
+
+        .admin-image-modal {
+          max-width: 920px;
+        }
+
+        .admin-image-modal-content {
+          padding: 20px;
+          overflow-y: auto;
+        }
+
+        .admin-image-modal-preview {
+          width: 100%;
+          max-height: 500px;
+          border-radius: 14px;
+          overflow: hidden;
+          background: #f3f4f6;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .admin-image-modal-preview img {
+          width: 100%;
+          max-height: 500px;
+          object-fit: contain;
+          display: block;
+        }
+
+        .admin-image-detail-grid {
+          margin-top: 16px;
+          display: grid;
+          grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .admin-image-detail-grid > div {
+          min-width: 0;
+          padding: 12px;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          background: #f9fafb;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+
+        .admin-image-detail-grid span {
+          color: #6b7280;
+          font-size: 11px;
+          font-weight: 700;
+          text-transform: uppercase;
+        }
+
+        .admin-image-detail-grid strong {
+          color: #111827;
+          font-size: 13px;
+          overflow-wrap: anywhere;
+        }
+
+        .admin-image-open-link {
+          text-decoration: none;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        @media (max-width: 1100px) {
+          .admin-image-grid {
+            grid-template-columns:
+              repeat(2, minmax(0, 1fr));
+          }
+
+          .admin-image-stats {
+            grid-template-columns:
+              repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 680px) {
+          .admin-image-grid,
+          .admin-image-stats,
+          .admin-image-detail-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .admin-image-toolbar {
+            align-items: stretch;
+            flex-direction: column;
+          }
+
+          .admin-image-search {
+            max-width: none;
+          }
+
+          .admin-image-preview {
+            height: 210px;
+          }
         }
 
       `}</style>
