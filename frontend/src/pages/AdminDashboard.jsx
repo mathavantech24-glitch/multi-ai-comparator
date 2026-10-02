@@ -467,6 +467,525 @@ function AdminDashboard() {
   const [reportActionId, setReportActionId] = useState(null);
 
   // ==========================================================
+  // SETTINGS STATE
+  // ==========================================================
+  const [adminSettings, setAdminSettings] = useState(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsResetting, setSettingsResetting] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsMessage, setSettingsMessage] = useState("");
+
+  // ==========================================================
+  // SETTINGS API + MODULE
+  // ==========================================================
+  const loadAdminSettings = useCallback(async () => {
+    setSettingsLoading(true);
+    setSettingsError("");
+    setSettingsMessage("");
+
+    try {
+      const data = await adminRequest("/admin/settings");
+      setAdminSettings(data?.settings || null);
+    } catch (requestError) {
+      console.error("Unable to load admin settings:", requestError);
+      setSettingsError(
+        requestError?.message || "Unable to load administrator settings."
+      );
+    } finally {
+      setSettingsLoading(false);
+    }
+  }, [adminRequest]);
+
+  useEffect(() => {
+    if (activeSection === "settings") {
+      loadAdminSettings();
+    }
+  }, [activeSection, loadAdminSettings]);
+
+  const updateSettingValue = (section, key, value) => {
+    setSettingsMessage("");
+    setAdminSettings((current) => ({
+      ...(current || {}),
+      [section]: {
+        ...(current?.[section] || {}),
+        [key]: value,
+      },
+    }));
+  };
+
+  const saveAdminSettings = async () => {
+    if (!adminSettings) return;
+
+    setSettingsSaving(true);
+    setSettingsError("");
+    setSettingsMessage("");
+
+    try {
+      const payload = {
+        general: adminSettings.general || {},
+        ai: adminSettings.ai || {},
+        features: adminSettings.features || {},
+        security: adminSettings.security || {},
+        usage_limits: adminSettings.usage_limits || {},
+      };
+
+      const data = await adminRequest("/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+
+      setAdminSettings(data?.settings || adminSettings);
+      setSettingsMessage(
+        data?.message || "Administrator settings saved successfully."
+      );
+    } catch (requestError) {
+      setSettingsError(
+        requestError?.message || "Unable to save administrator settings."
+      );
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  const resetAdminSettings = async () => {
+    if (
+      !window.confirm(
+        "Reset all administrator settings to their default values?"
+      )
+    ) {
+      return;
+    }
+
+    setSettingsResetting(true);
+    setSettingsError("");
+    setSettingsMessage("");
+
+    try {
+      const data = await adminRequest("/admin/settings/reset", {
+        method: "POST",
+      });
+
+      setAdminSettings(data?.settings || null);
+      setSettingsMessage(
+        data?.message || "Administrator settings reset to defaults."
+      );
+    } catch (requestError) {
+      setSettingsError(
+        requestError?.message || "Unable to reset administrator settings."
+      );
+    } finally {
+      setSettingsResetting(false);
+    }
+  };
+
+  const SettingsToggle = ({ section, settingKey, label, description }) => {
+    const enabled = Boolean(adminSettings?.[section]?.[settingKey]);
+
+    return (
+      <label className="admin-settings-toggle-row">
+        <div>
+          <strong>{label}</strong>
+          <span>{description}</span>
+        </div>
+
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) =>
+            updateSettingValue(section, settingKey, event.target.checked)
+          }
+        />
+
+        <span className="admin-settings-switch" aria-hidden="true">
+          <span />
+        </span>
+      </label>
+    );
+  };
+
+  const renderSettings = () => {
+    const settings = adminSettings || {};
+    const general = settings.general || {};
+    const ai = settings.ai || {};
+    const features = settings.features || {};
+    const security = settings.security || {};
+    const limits = settings.usage_limits || {};
+
+    return (
+      <section className="admin-settings-page">
+        <div className="admin-users-heading">
+          <div>
+            <span className="admin-eyebrow">ADMIN CONFIGURATION</span>
+            <h1>Settings</h1>
+            <p>
+              Configure application behavior, AI defaults, security and
+              platform usage limits.
+            </p>
+          </div>
+
+          <div className="admin-settings-heading-actions">
+            <button
+              type="button"
+              className="admin-settings-secondary-button"
+              disabled={settingsLoading || settingsResetting || settingsSaving}
+              onClick={resetAdminSettings}
+            >
+              <RefreshCw
+                size={16}
+                className={settingsResetting ? "admin-spin" : ""}
+              />
+              {settingsResetting ? "Resetting..." : "Reset Defaults"}
+            </button>
+
+            <button
+              type="button"
+              className="admin-refresh-button"
+              disabled={settingsLoading || settingsSaving || settingsResetting}
+              onClick={saveAdminSettings}
+            >
+              <Settings
+                size={16}
+                className={settingsSaving ? "admin-spin" : ""}
+              />
+              {settingsSaving ? "Saving..." : "Save Settings"}
+            </button>
+          </div>
+        </div>
+
+        {settingsError && (
+          <div className="admin-error">
+            <ShieldCheck size={20} />
+            <div>
+              <strong>Settings API</strong>
+              <span>{settingsError}</span>
+            </div>
+            <button type="button" onClick={loadAdminSettings}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {settingsMessage && (
+          <div className="admin-settings-success">
+            <ShieldCheck size={18} />
+            <span>{settingsMessage}</span>
+          </div>
+        )}
+
+        {settingsLoading && !adminSettings ? (
+          <div className="admin-settings-loading">
+            <RefreshCw size={22} className="admin-spin" />
+            Loading administrator settings...
+          </div>
+        ) : (
+          <>
+            <div className="admin-settings-meta">
+              <span>
+                Version <strong>{settings.version || 1}</strong>
+              </span>
+              <span>
+                Last updated{" "}
+                <strong>
+                  {settings.updated_at
+                    ? new Date(settings.updated_at).toLocaleString()
+                    : "Not saved yet"}
+                </strong>
+              </span>
+              <span>
+                Updated by{" "}
+                <strong>
+                  {settings.updated_by?.name ||
+                    settings.updated_by?.email ||
+                    "System"}
+                </strong>
+              </span>
+            </div>
+
+            <div className="admin-settings-grid">
+              <article className="admin-settings-card">
+                <div className="admin-settings-card-header">
+                  <div className="admin-settings-card-icon">
+                    <Settings size={19} />
+                  </div>
+                  <div>
+                    <h2>General</h2>
+                    <p>Core application access and identity.</p>
+                  </div>
+                </div>
+
+                <label className="admin-settings-field">
+                  <span>Application name</span>
+                  <input
+                    type="text"
+                    value={general.application_name || ""}
+                    onChange={(event) =>
+                      updateSettingValue(
+                        "general",
+                        "application_name",
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <SettingsToggle
+                  section="general"
+                  settingKey="registration_enabled"
+                  label="User registration"
+                  description="Allow new users to create accounts."
+                />
+
+                <SettingsToggle
+                  section="general"
+                  settingKey="maintenance_mode"
+                  label="Maintenance mode"
+                  description="Mark the application as under maintenance."
+                />
+              </article>
+
+              <article className="admin-settings-card">
+                <div className="admin-settings-card-header">
+                  <div className="admin-settings-card-icon">
+                    <Bot size={19} />
+                  </div>
+                  <div>
+                    <h2>AI Configuration</h2>
+                    <p>Default behavior for model comparisons.</p>
+                  </div>
+                </div>
+
+                <label className="admin-settings-field">
+                  <span>Default model</span>
+                  <input
+                    type="text"
+                    value={ai.default_model || ""}
+                    placeholder="auto"
+                    onChange={(event) =>
+                      updateSettingValue(
+                        "ai",
+                        "default_model",
+                        event.target.value
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="admin-settings-field">
+                  <span>Default comparison mode</span>
+                  <select
+                    value={ai.default_comparison_mode || "balanced"}
+                    onChange={(event) =>
+                      updateSettingValue(
+                        "ai",
+                        "default_comparison_mode",
+                        event.target.value
+                      )
+                    }
+                  >
+                    <option value="balanced">Balanced</option>
+                    <option value="fast">Fast</option>
+                    <option value="quality">Quality</option>
+                  </select>
+                </label>
+
+                <label className="admin-settings-field">
+                  <span>Maximum models per comparison</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={ai.max_models_per_comparison ?? 5}
+                    onChange={(event) =>
+                      updateSettingValue(
+                        "ai",
+                        "max_models_per_comparison",
+                        Number(event.target.value)
+                      )
+                    }
+                  />
+                </label>
+              </article>
+
+              <article className="admin-settings-card">
+                <div className="admin-settings-card-header">
+                  <div className="admin-settings-card-icon">
+                    <CirclePower size={19} />
+                  </div>
+                  <div>
+                    <h2>Features</h2>
+                    <p>Control platform capabilities.</p>
+                  </div>
+                </div>
+
+                <SettingsToggle
+                  section="features"
+                  settingKey="web_search"
+                  label="Web search"
+                  description="Allow web-grounded requests."
+                />
+                <SettingsToggle
+                  section="features"
+                  settingKey="image_generation"
+                  label="Image generation"
+                  description="Allow users to generate AI images."
+                />
+                <SettingsToggle
+                  section="features"
+                  settingKey="file_uploads"
+                  label="File uploads"
+                  description="Allow users to upload supported files."
+                />
+                <SettingsToggle
+                  section="features"
+                  settingKey="document_analysis"
+                  label="Document analysis"
+                  description="Allow AI analysis of uploaded documents."
+                />
+              </article>
+
+              <article className="admin-settings-card">
+                <div className="admin-settings-card-header">
+                  <div className="admin-settings-card-icon">
+                    <ShieldCheck size={19} />
+                  </div>
+                  <div>
+                    <h2>Security</h2>
+                    <p>Authentication and session controls.</p>
+                  </div>
+                </div>
+
+                <SettingsToggle
+                  section="security"
+                  settingKey="require_email_verification"
+                  label="Require email verification"
+                  description="Require verified email before normal access."
+                />
+
+                <label className="admin-settings-field">
+                  <span>Session timeout (minutes)</span>
+                  <input
+                    type="number"
+                    min="5"
+                    max="43200"
+                    value={security.session_timeout_minutes ?? 1440}
+                    onChange={(event) =>
+                      updateSettingValue(
+                        "security",
+                        "session_timeout_minutes",
+                        Number(event.target.value)
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="admin-settings-field">
+                  <span>Maximum login attempts</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={security.max_login_attempts ?? 5}
+                    onChange={(event) =>
+                      updateSettingValue(
+                        "security",
+                        "max_login_attempts",
+                        Number(event.target.value)
+                      )
+                    }
+                  />
+                </label>
+              </article>
+
+              <article className="admin-settings-card admin-settings-card-wide">
+                <div className="admin-settings-card-header">
+                  <div className="admin-settings-card-icon">
+                    <Gauge size={19} />
+                  </div>
+                  <div>
+                    <h2>Usage Limits</h2>
+                    <p>Set daily user limits and upload size restrictions.</p>
+                  </div>
+                </div>
+
+                <div className="admin-settings-limit-grid">
+                  <label className="admin-settings-field">
+                    <span>Requests / user / day</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100000"
+                      value={limits.requests_per_user_per_day ?? 100}
+                      onChange={(event) =>
+                        updateSettingValue(
+                          "usage_limits",
+                          "requests_per_user_per_day",
+                          Number(event.target.value)
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-settings-field">
+                    <span>Uploads / user / day</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10000"
+                      value={limits.uploads_per_user_per_day ?? 20}
+                      onChange={(event) =>
+                        updateSettingValue(
+                          "usage_limits",
+                          "uploads_per_user_per_day",
+                          Number(event.target.value)
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-settings-field">
+                    <span>Images / user / day</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10000"
+                      value={limits.images_per_user_per_day ?? 20}
+                      onChange={(event) =>
+                        updateSettingValue(
+                          "usage_limits",
+                          "images_per_user_per_day",
+                          Number(event.target.value)
+                        )
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-settings-field">
+                    <span>Maximum upload size (MB)</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="500"
+                      value={limits.max_upload_size_mb ?? 20}
+                      onChange={(event) =>
+                        updateSettingValue(
+                          "usage_limits",
+                          "max_upload_size_mb",
+                          Number(event.target.value)
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              </article>
+            </div>
+          </>
+        )}
+      </section>
+    );
+  };
+
+  // ==========================================================
   // CURRENT MENU
   // ==========================================================
 
@@ -5312,7 +5831,9 @@ ${sections}
                             ? renderSystemHealth()
                             : activeSection === "reports"
                               ? renderReports()
-                              : renderModulePlaceholder()}
+                              : activeSection === "settings"
+                                ? renderSettings()
+                                : renderModulePlaceholder()}
 
         </div>
 
@@ -8733,7 +9254,250 @@ ${sections}
           font-size: 12px;
         }
 
+
+        /* =====================================================
+           SETTINGS
+        ===================================================== */
+
+        .admin-settings-page {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+
+        .admin-settings-heading-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .admin-settings-secondary-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 40px;
+          padding: 9px 14px;
+          border: 1px solid #d1d5db;
+          border-radius: 10px;
+          background: #ffffff;
+          color: #374151;
+          cursor: pointer;
+          font-weight: 700;
+        }
+
+        .admin-settings-secondary-button:hover:not(:disabled) {
+          background: #f8fafc;
+        }
+
+        .admin-settings-secondary-button:disabled,
+        .admin-settings-page button:disabled {
+          cursor: not-allowed;
+          opacity: 0.6;
+        }
+
+        .admin-settings-success {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 14px;
+          border: 1px solid #bbf7d0;
+          border-radius: 12px;
+          background: #f0fdf4;
+          color: #166534;
+          font-size: 13px;
+          font-weight: 700;
+        }
+
+        .admin-settings-loading {
+          min-height: 260px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          border: 1px solid #e5e7eb;
+          border-radius: 14px;
+          background: #ffffff;
+          color: #6b7280;
+        }
+
+        .admin-settings-meta {
+          display: flex;
+          align-items: center;
+          gap: 10px 24px;
+          flex-wrap: wrap;
+          padding: 12px 16px;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          background: #ffffff;
+          color: #6b7280;
+          font-size: 12px;
+        }
+
+        .admin-settings-meta strong {
+          color: #1f2937;
+          font-weight: 700;
+        }
+
+        .admin-settings-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+        }
+
+        .admin-settings-card {
+          padding: 20px;
+          border: 1px solid #e5e7eb;
+          border-radius: 14px;
+          background: #ffffff;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        .admin-settings-card-wide {
+          grid-column: 1 / -1;
+        }
+
+        .admin-settings-card-header {
+          display: flex;
+          align-items: flex-start;
+          gap: 12px;
+          padding-bottom: 16px;
+          margin-bottom: 16px;
+          border-bottom: 1px solid #eef0f3;
+        }
+
+        .admin-settings-card-icon {
+          width: 38px;
+          height: 38px;
+          flex: 0 0 38px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 10px;
+          background: #f3f4f6;
+          color: #111827;
+        }
+
+        .admin-settings-card h2 {
+          margin: 0;
+          font-size: 16px;
+          color: #111827;
+        }
+
+        .admin-settings-card-header p {
+          margin: 4px 0 0;
+          color: #6b7280;
+          font-size: 12px;
+          line-height: 1.45;
+        }
+
+        .admin-settings-field {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          margin-bottom: 15px;
+          color: #374151;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .admin-settings-field input,
+        .admin-settings-field select {
+          width: 100%;
+          min-height: 41px;
+          padding: 9px 11px;
+          border: 1px solid #d1d5db;
+          border-radius: 9px;
+          outline: none;
+          background: #ffffff;
+          color: #111827;
+          font: inherit;
+          font-weight: 500;
+        }
+
+        .admin-settings-field input:focus,
+        .admin-settings-field select:focus {
+          border-color: #9ca3af;
+          box-shadow: 0 0 0 3px rgba(156, 163, 175, 0.14);
+        }
+
+        .admin-settings-toggle-row {
+          position: relative;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 16px;
+          padding: 13px 0;
+          border-bottom: 1px solid #f1f5f9;
+          cursor: pointer;
+        }
+
+        .admin-settings-toggle-row:last-child {
+          border-bottom: 0;
+        }
+
+        .admin-settings-toggle-row > div {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .admin-settings-toggle-row strong {
+          color: #1f2937;
+          font-size: 13px;
+        }
+
+        .admin-settings-toggle-row div span {
+          color: #6b7280;
+          font-size: 11px;
+          line-height: 1.4;
+        }
+
+        .admin-settings-toggle-row input {
+          position: absolute;
+          opacity: 0;
+          pointer-events: none;
+        }
+
+        .admin-settings-switch {
+          width: 42px;
+          height: 24px;
+          padding: 3px;
+          border-radius: 999px;
+          background: #d1d5db;
+          transition: 160ms ease;
+        }
+
+        .admin-settings-switch span {
+          display: block;
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          background: #ffffff;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+          transition: 160ms ease;
+        }
+
+        .admin-settings-toggle-row input:checked + .admin-settings-switch {
+          background: #111827;
+        }
+
+        .admin-settings-toggle-row input:checked + .admin-settings-switch span {
+          transform: translateX(18px);
+        }
+
+        .admin-settings-limit-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+        }
+
         @media (max-width: 1100px) {
+          .admin-settings-limit-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
           .admin-report-summary-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
@@ -8748,6 +9512,20 @@ ${sections}
         }
 
         @media (max-width: 620px) {
+          .admin-settings-grid,
+          .admin-settings-limit-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .admin-settings-card-wide {
+            grid-column: auto;
+          }
+
+          .admin-settings-heading-actions,
+          .admin-settings-heading-actions button {
+            width: 100%;
+          }
+
           .admin-report-summary-grid {
             grid-template-columns: 1fr;
           }

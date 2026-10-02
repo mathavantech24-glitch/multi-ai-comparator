@@ -6654,3 +6654,354 @@ async def delete_admin_report(
             detail="Unable to delete report.",
         )
 
+
+# ============================================================
+# ADMIN - SETTINGS
+# ============================================================
+
+admin_settings_collection = database["admin_settings"]
+admin_audit_collection = database["admin_audit_logs"]
+
+ADMIN_SETTINGS_ID = "global"
+
+
+def _default_admin_settings() -> dict:
+    return {
+        "general": {
+            "application_name": "Multi AI Comparator",
+            "maintenance_mode": False,
+            "registration_enabled": True,
+        },
+        "ai": {
+            "default_model": "auto",
+            "max_models_per_comparison": 5,
+            "default_comparison_mode": "balanced",
+        },
+        "features": {
+            "web_search": True,
+            "image_generation": True,
+            "file_uploads": True,
+            "document_analysis": True,
+        },
+        "security": {
+            "require_email_verification": False,
+            "session_timeout_minutes": 1440,
+            "max_login_attempts": 5,
+        },
+        "usage_limits": {
+            "requests_per_user_per_day": 100,
+            "uploads_per_user_per_day": 20,
+            "images_per_user_per_day": 20,
+            "max_upload_size_mb": 20,
+        },
+    }
+
+
+def _deep_merge_settings(base: dict, updates: dict) -> dict:
+    result = dict(base)
+
+    for key, value in (updates or {}).items():
+        if (
+            isinstance(value, dict)
+            and isinstance(result.get(key), dict)
+        ):
+            result[key] = _deep_merge_settings(
+                result[key],
+                value,
+            )
+        else:
+            result[key] = value
+
+    return result
+
+
+def _validate_admin_settings(settings: dict) -> dict:
+    allowed_sections = {
+        "general",
+        "ai",
+        "features",
+        "security",
+        "usage_limits",
+    }
+
+    unknown_sections = set(settings.keys()) - allowed_sections
+    if unknown_sections:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Unknown settings section(s): "
+                + ", ".join(sorted(unknown_sections))
+            ),
+        )
+
+    general = settings.get("general", {})
+    if not str(general.get("application_name", "")).strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Application name cannot be empty.",
+        )
+
+    ai = settings.get("ai", {})
+    max_models = int(ai.get("max_models_per_comparison", 5))
+    if not 1 <= max_models <= 20:
+        raise HTTPException(
+            status_code=422,
+            detail="max_models_per_comparison must be between 1 and 20.",
+        )
+
+    security = settings.get("security", {})
+    timeout = int(security.get("session_timeout_minutes", 1440))
+    attempts = int(security.get("max_login_attempts", 5))
+
+    if not 5 <= timeout <= 43200:
+        raise HTTPException(
+            status_code=422,
+            detail="session_timeout_minutes must be between 5 and 43200.",
+        )
+
+    if not 1 <= attempts <= 20:
+        raise HTTPException(
+            status_code=422,
+            detail="max_login_attempts must be between 1 and 20.",
+        )
+
+    limits = settings.get("usage_limits", {})
+    numeric_limits = {
+        "requests_per_user_per_day": (1, 100000),
+        "uploads_per_user_per_day": (0, 10000),
+        "images_per_user_per_day": (0, 10000),
+        "max_upload_size_mb": (1, 500),
+    }
+
+    for key, (minimum, maximum) in numeric_limits.items():
+        value = int(limits.get(key, minimum))
+        if not minimum <= value <= maximum:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{key} must be between {minimum} and {maximum}.",
+            )
+
+    return settings
+
+
+def _serialize_admin_settings(document: dict | None) -> dict:
+    defaults = _default_admin_settings()
+
+    if not document:
+        return {
+            **defaults,
+            "version": 1,
+            "updated_at": None,
+            "updated_by": None,
+        }
+
+    stored = {
+        key: document.get(key, {})
+        for key in defaults.keys()
+    }
+    merged = _deep_merge_settings(defaults, stored)
+
+    return {
+        **merged,
+        "version": int(document.get("version", 1) or 1),
+        "updated_at": serialize_datetime(
+            document.get("updated_at")
+        ),
+        "updated_by": document.get("updated_by"),
+    }
+
+
+def _admin_identity(admin: dict) -> dict:
+    return {
+        "id": str(admin.get("_id") or ""),
+        "name": (
+            admin.get("name")
+            or admin.get("email")
+            or "Administrator"
+        ),
+        "email": admin.get("email"),
+    }
+
+
+def _write_settings_audit(
+    admin: dict,
+    action: str,
+    before: dict | None,
+    after: dict,
+):
+    try:
+        admin_audit_collection.insert_one({
+            "action": action,
+            "category": "settings",
+            "admin": _admin_identity(admin),
+            "before": before,
+            "after": after,
+            "created_at": utc_now(),
+        })
+    except PyMongoError as error:
+        # Settings updates should not fail only because audit logging failed.
+        print("Admin settings audit error:", error)
+
+
+class UpdateAdminSettingsRequest(BaseModel):
+    general: dict | None = None
+    ai: dict | None = None
+    features: dict | None = None
+    security: dict | None = None
+    usage_limits: dict | None = None
+
+
+@router.get("/settings", summary="Get Admin Settings")
+async def get_admin_settings(
+    admin=Depends(require_admin),
+):
+    try:
+        document = admin_settings_collection.find_one(
+            {"_id": ADMIN_SETTINGS_ID}
+        )
+
+        return {
+            "status": "success",
+            "settings": _serialize_admin_settings(document),
+        }
+
+    except PyMongoError as error:
+        print("Admin settings load error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to load administrator settings.",
+        )
+
+
+@router.patch("/settings", summary="Update Admin Settings")
+async def update_admin_settings(
+    request: UpdateAdminSettingsRequest,
+    admin=Depends(require_admin),
+):
+    try:
+        existing = admin_settings_collection.find_one(
+            {"_id": ADMIN_SETTINGS_ID}
+        )
+        before = _serialize_admin_settings(existing)
+
+        if hasattr(request, "model_dump"):
+            changes = request.model_dump(exclude_none=True)
+        else:
+            changes = request.dict(exclude_none=True)
+
+        if not changes:
+            raise HTTPException(
+                status_code=400,
+                detail="No settings changes were provided.",
+            )
+
+        editable_before = {
+            key: before[key]
+            for key in _default_admin_settings().keys()
+        }
+
+        merged = _deep_merge_settings(
+            editable_before,
+            changes,
+        )
+        merged = _validate_admin_settings(merged)
+
+        next_version = int(before.get("version", 1) or 1) + 1
+        now = utc_now()
+        updated_by = _admin_identity(admin)
+
+        document = {
+            "_id": ADMIN_SETTINGS_ID,
+            **merged,
+            "version": next_version,
+            "updated_at": now,
+            "updated_by": updated_by,
+        }
+
+        admin_settings_collection.replace_one(
+            {"_id": ADMIN_SETTINGS_ID},
+            document,
+            upsert=True,
+        )
+
+        after = _serialize_admin_settings(document)
+        _write_settings_audit(
+            admin,
+            "settings.updated",
+            before,
+            after,
+        )
+
+        return {
+            "status": "success",
+            "message": "Administrator settings saved successfully.",
+            "settings": after,
+        }
+
+    except HTTPException:
+        raise
+
+    except (TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid settings value: {error}",
+        )
+
+    except PyMongoError as error:
+        print("Admin settings update error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update administrator settings.",
+        )
+
+
+@router.post("/settings/reset", summary="Reset Admin Settings")
+async def reset_admin_settings(
+    admin=Depends(require_admin),
+):
+    try:
+        existing = admin_settings_collection.find_one(
+            {"_id": ADMIN_SETTINGS_ID}
+        )
+        before = _serialize_admin_settings(existing)
+
+        defaults = _default_admin_settings()
+        now = utc_now()
+        next_version = int(before.get("version", 1) or 1) + 1
+        updated_by = _admin_identity(admin)
+
+        document = {
+            "_id": ADMIN_SETTINGS_ID,
+            **defaults,
+            "version": next_version,
+            "updated_at": now,
+            "updated_by": updated_by,
+        }
+
+        admin_settings_collection.replace_one(
+            {"_id": ADMIN_SETTINGS_ID},
+            document,
+            upsert=True,
+        )
+
+        after = _serialize_admin_settings(document)
+        _write_settings_audit(
+            admin,
+            "settings.reset",
+            before,
+            after,
+        )
+
+        return {
+            "status": "success",
+            "message": "Administrator settings reset to defaults.",
+            "settings": after,
+        }
+
+    except PyMongoError as error:
+        print("Admin settings reset error:", error)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to reset administrator settings.",
+        )
+
