@@ -1884,7 +1884,33 @@ function AdminDashboard() {
   };
 
   const conversationResponses = (conversation) => Array.isArray(conversation?.responses) ? conversation.responses : [];
-  const conversationWinner = (conversation) => conversation?.best_response?.model || conversation?.winner || conversation?.best_model || "—";
+  const conversationWinner = (conversation) => {
+    const winner =
+      conversation?.best_response?.model ??
+      conversation?.winner ??
+      conversation?.best_model ??
+      null;
+
+    if (winner == null || winner === "") {
+      return "—";
+    }
+
+    if (typeof winner === "string" || typeof winner === "number") {
+      return String(winner);
+    }
+
+    if (typeof winner === "object") {
+      return String(
+        winner?.model ??
+        winner?.name ??
+        winner?.model_id ??
+        winner?.label ??
+        "—"
+      );
+    }
+
+    return "—";
+  };
   const conversationScore = (conversation) => conversation?.best_response?.overall_score ?? conversation?.overall_score ?? conversation?.score;
   const conversationTime = (conversation) => {
     const values = conversationResponses(conversation).map((r) => Number(r?.response_time)).filter(Number.isFinite);
