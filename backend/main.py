@@ -84,6 +84,11 @@ from auth import (
     get_current_user,
 )
 
+# ============================================================
+# ADMIN ROUTER
+# ============================================================
+from admin import router as admin_router
+
 
 
 
@@ -323,8 +328,6 @@ app.add_middleware(
 app.include_router(
     auth_router
 )
-
-
 
 # ============================================================
 # DATABASE COLLECTIONS
@@ -4801,3 +4804,9 @@ async def delete_image_history_item(
         "id": image_id,
     }
 
+# ============================================================
+# ADMIN ROUTER
+# Register backend/admin.py routes after all main routes.
+# ============================================================
+
+app.include_router(admin_router)
