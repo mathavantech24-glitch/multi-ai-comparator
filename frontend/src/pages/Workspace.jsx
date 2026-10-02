@@ -56,11 +56,31 @@ const MODEL_OPTIONS = [
 ];
 
 const WORKSPACE_LAYOUTS = [
-  { id: "default", name: "Default" },
-  { id: "compare", name: "Compare" },
-  { id: "grid", name: "Grid" },
-  { id: "focus", name: "Focus" },
-  { id: "compact", name: "Compact" },
+  {
+    id: "classic",
+    name: "Classic",
+    description: "Balanced sidebar workspace",
+  },
+  {
+    id: "modern",
+    name: "Modern",
+    description: "Floating glass workspace",
+  },
+  {
+    id: "minimal",
+    name: "Minimal",
+    description: "Distraction-free AI chat",
+  },
+  {
+    id: "professional",
+    name: "Professional",
+    description: "Dense productivity console",
+  },
+  {
+    id: "dashboard",
+    name: "Dashboard",
+    description: "Wide command-center layout",
+  },
 ];
 // =========================================================
 // WORKSPACE
@@ -70,16 +90,19 @@ function Workspace() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
   const [workspaceLayout, setWorkspaceLayout] = useState(() => {
-    const savedLayout = localStorage.getItem("workspace_layout");
+    const savedLayout =
+      localStorage.getItem("workspace_ui_layout") ||
+      localStorage.getItem("workspace_layout");
+
     return WORKSPACE_LAYOUTS.some((layout) => layout.id === savedLayout)
       ? savedLayout
-      : "default";
+      : "classic";
   });
   const [showLayoutMenu, setShowLayoutMenu] = useState(false);
 
   const changeWorkspaceLayout = (layoutId) => {
     setWorkspaceLayout(layoutId);
-    localStorage.setItem("workspace_layout", layoutId);
+    localStorage.setItem("workspace_ui_layout", layoutId);
     setShowLayoutMenu(false);
   };
   useEffect(() => {
@@ -1676,34 +1699,199 @@ function Workspace() {
   return (
     <div className={`app-shell workspace-v2 layout-${workspaceLayout} ${sidebarOpen ? "sidebar-open" : ""}`}>
       <style>{`
+        /* =====================================================
+           USER UI LAYOUT MODULE
+           Classic / Modern / Minimal / Professional / Dashboard
+        ===================================================== */
         .layout-switcher { position: relative; }
-        .layout-switcher-button { display:flex; align-items:center; gap:8px; min-height:38px; padding:0 12px; border:1px solid rgba(127,127,127,.22); border-radius:12px; background:var(--surface, #fff); color:inherit; cursor:pointer; font:inherit; font-size:13px; font-weight:650; }
-        .layout-switcher-button:hover { background:rgba(127,127,127,.07); }
-        .layout-switcher-menu { position:absolute; right:0; top:calc(100% + 8px); z-index:80; width:180px; padding:7px; border:1px solid rgba(127,127,127,.18); border-radius:14px; background:var(--surface, #fff); box-shadow:0 16px 44px rgba(0,0,0,.14); }
-        .layout-switcher-menu button { width:100%; display:flex; align-items:center; justify-content:space-between; border:0; border-radius:9px; background:transparent; color:inherit; padding:9px 10px; cursor:pointer; font:inherit; text-align:left; }
-        .layout-switcher-menu button:hover, .layout-switcher-menu button.active { background:rgba(127,127,127,.09); }
-        .layout-switcher-menu small { opacity:.58; }
+        .layout-switcher-button {
+          display:flex; align-items:center; gap:8px; min-height:40px;
+          padding:0 13px; border:1px solid rgba(127,127,127,.22);
+          border-radius:12px; background:var(--surface, #fff); color:inherit;
+          cursor:pointer; font:inherit; font-size:13px; font-weight:700;
+          transition:.2s ease;
+        }
+        .layout-switcher-button:hover { transform:translateY(-1px); background:rgba(127,127,127,.07); }
+        .layout-switcher-menu {
+          position:absolute; right:0; top:calc(100% + 10px); z-index:100;
+          width:270px; padding:8px; border:1px solid rgba(127,127,127,.18);
+          border-radius:16px; background:var(--surface, #fff);
+          box-shadow:0 20px 55px rgba(0,0,0,.16);
+        }
+        .layout-switcher-menu button {
+          width:100%; display:grid; grid-template-columns:1fr auto;
+          gap:2px 12px; border:0; border-radius:11px; background:transparent;
+          color:inherit; padding:11px 12px; cursor:pointer; font:inherit; text-align:left;
+        }
+        .layout-switcher-menu button:hover,
+        .layout-switcher-menu button.active { background:rgba(127,127,127,.09); }
+        .layout-switcher-menu button > span:first-child { font-weight:750; }
+        .layout-switcher-menu .layout-description {
+          grid-column:1; font-size:11px; opacity:.58; margin-top:2px;
+        }
+        .layout-switcher-menu small { grid-column:2; grid-row:1 / span 2; align-self:center; }
         .topbar-actions { display:flex; align-items:center; gap:8px; }
 
-        .layout-compare .other-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-        .layout-compare .model-result-card { margin:0; height:100%; }
-        .layout-grid .messages { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px; }
-        .layout-grid .message-row { min-width:0; margin:0; }
-        .layout-grid .user-row { grid-column:1 / -1; }
-        .layout-grid .messages > div[ref] { grid-column:1 / -1; }
-        .layout-focus .sidebar { display:none; }
-        .layout-focus .main-area { margin-left:0 !important; width:100% !important; }
-        .layout-focus .chat-area, .layout-focus .composer-wrapper { max-width:900px; margin-left:auto; margin-right:auto; width:100%; }
-        .layout-focus .mobile-nav-toggle { display:inline-flex; }
-        .layout-compact .message-row { margin-bottom:10px; }
-        .layout-compact .assistant-card, .layout-compact .best-card, .layout-compact .model-result-card { padding:14px !important; border-radius:12px !important; }
-        .layout-compact .response-text { font-size:14px; line-height:1.55; }
-        .layout-compact .composer { padding:8px !important; }
-        .layout-compact .welcome { padding-top:24px; }
+        /* ---------------- CLASSIC ---------------- */
+        .layout-classic .main-area,
+        .layout-classic .sidebar,
+        .layout-classic .topbar,
+        .layout-classic .composer-wrapper { transition:.25s ease; }
 
+        /* ---------------- MODERN ---------------- */
+        .layout-modern {
+          background:
+            radial-gradient(circle at 18% 8%, rgba(99,102,241,.11), transparent 30%),
+            radial-gradient(circle at 88% 18%, rgba(14,165,233,.09), transparent 26%),
+            var(--background, #f8fafc);
+          padding:14px;
+          gap:14px;
+        }
+        .layout-modern .sidebar {
+          margin:0; height:calc(100vh - 28px); border-radius:22px;
+          border:1px solid rgba(127,127,127,.16);
+          box-shadow:0 18px 50px rgba(15,23,42,.08);
+          overflow:hidden;
+        }
+        .layout-modern .main-area {
+          min-height:calc(100vh - 28px); border-radius:22px;
+          border:1px solid rgba(127,127,127,.13);
+          background:rgba(255,255,255,.76);
+          backdrop-filter:blur(18px); overflow:hidden;
+          box-shadow:0 18px 50px rgba(15,23,42,.06);
+        }
+        .layout-modern .topbar {
+          margin:12px 14px 0; border-radius:16px;
+          border:1px solid rgba(127,127,127,.12);
+          background:rgba(255,255,255,.72); backdrop-filter:blur(16px);
+        }
+        .layout-modern .welcome h2 { font-size:clamp(42px,5vw,68px); letter-spacing:-.045em; }
+        .layout-modern .suggestion-card,
+        .layout-modern .best-card,
+        .layout-modern .assistant-card,
+        .layout-modern .model-result-card {
+          border-radius:20px !important; box-shadow:0 12px 32px rgba(15,23,42,.06);
+        }
+        .layout-modern .composer {
+          border-radius:22px !important; box-shadow:0 16px 42px rgba(15,23,42,.10);
+        }
+
+        /* ---------------- MINIMAL ---------------- */
+        .layout-minimal .sidebar { display:none; }
+        .layout-minimal .main-area { margin-left:0 !important; width:100% !important; }
+        .layout-minimal .topbar {
+          max-width:920px; width:calc(100% - 36px); margin:0 auto;
+          background:transparent; border-bottom:0; padding-top:18px;
+        }
+        .layout-minimal .workspace-header-title p,
+        .layout-minimal .share-button { display:none; }
+        .layout-minimal .chat-area,
+        .layout-minimal .composer-wrapper {
+          max-width:820px; margin-left:auto; margin-right:auto; width:100%;
+        }
+        .layout-minimal .welcome { padding-top:9vh; }
+        .layout-minimal .welcome-eyebrow { opacity:.65; }
+        .layout-minimal .welcome h2 { font-size:clamp(44px,6vw,72px); letter-spacing:-.05em; }
+        .layout-minimal .suggestion-grid { grid-template-columns:1fr 1fr; }
+        .layout-minimal .assistant-card,
+        .layout-minimal .best-card,
+        .layout-minimal .model-result-card {
+          border:0 !important; box-shadow:none !important; background:transparent !important;
+          padding-left:0 !important; padding-right:0 !important;
+        }
+        .layout-minimal .composer { border-radius:18px !important; }
+        .layout-minimal .mobile-nav-toggle { display:none !important; }
+
+        /* ---------------- PROFESSIONAL ---------------- */
+        .layout-professional {
+          --professional-line: rgba(100,116,139,.18);
+          background:#f4f6f8;
+        }
+        .layout-professional .sidebar {
+          border-radius:0; box-shadow:none; border-right:1px solid var(--professional-line);
+        }
+        .layout-professional .brand-icon,
+        .layout-professional .model-avatar { border-radius:8px !important; }
+        .layout-professional .new-chat-button,
+        .layout-professional .layout-switcher-button,
+        .layout-professional .share-button,
+        .layout-professional .model-selector,
+        .layout-professional .tool-button,
+        .layout-professional .web-search-toggle { border-radius:7px !important; }
+        .layout-professional .topbar {
+          min-height:64px; border-bottom:1px solid var(--professional-line);
+          box-shadow:none; background:#fff;
+        }
+        .layout-professional .workspace-header-title h1 { font-size:18px; }
+        .layout-professional .workspace-header-title p { font-size:12px; }
+        .layout-professional .chat-area { max-width:1180px; }
+        .layout-professional .welcome { padding-top:42px; }
+        .layout-professional .welcome h2 { font-size:42px; }
+        .layout-professional .suggestion-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+        .layout-professional .suggestion-card,
+        .layout-professional .assistant-card,
+        .layout-professional .best-card,
+        .layout-professional .model-result-card {
+          border-radius:8px !important; box-shadow:none !important;
+        }
+        .layout-professional .other-list {
+          display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+        }
+        .layout-professional .composer { border-radius:9px !important; box-shadow:none !important; }
+
+        /* ---------------- DASHBOARD ---------------- */
+        .layout-dashboard {
+          background:#f6f7fb;
+          display:grid !important;
+          grid-template-columns:250px minmax(0,1fr);
+        }
+        .layout-dashboard .sidebar {
+          position:sticky; top:0; height:100vh; width:250px;
+          border-right:1px solid rgba(127,127,127,.15);
+        }
+        .layout-dashboard .main-area {
+          margin-left:0 !important; width:auto !important; min-width:0;
+        }
+        .layout-dashboard .topbar {
+          margin:14px 18px; border:1px solid rgba(127,127,127,.14);
+          border-radius:14px; background:#fff; box-shadow:0 8px 24px rgba(15,23,42,.04);
+        }
+        .layout-dashboard .chat-area { max-width:1320px; padding-left:28px; padding-right:28px; }
+        .layout-dashboard .welcome { text-align:left; align-items:stretch; padding-top:36px; }
+        .layout-dashboard .welcome h2 { font-size:46px; max-width:720px; }
+        .layout-dashboard .welcome p { max-width:700px; }
+        .layout-dashboard .model-quick-picks { justify-content:flex-start; }
+        .layout-dashboard .starter-heading { display:flex; justify-content:space-between; align-items:center; }
+        .layout-dashboard .suggestion-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+        .layout-dashboard .suggestion-card { min-height:150px; border-radius:16px !important; }
+        .layout-dashboard .messages { max-width:1180px; }
+        .layout-dashboard .other-list {
+          display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px;
+        }
+        .layout-dashboard .composer-wrapper { max-width:1180px; }
+
+        @media (max-width: 1100px) {
+          .layout-professional .suggestion-grid,
+          .layout-dashboard .suggestion-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+          .layout-dashboard { display:block !important; }
+          .layout-dashboard .sidebar { position:fixed; width:var(--sidebar-width,280px); z-index:90; }
+        }
         @media (max-width: 900px) {
           .layout-switcher-button .layout-label { display:none; }
-          .layout-grid .messages, .layout-compare .other-list { grid-template-columns:1fr; }
+          .layout-switcher-menu { width:240px; }
+          .layout-modern { padding:0; }
+          .layout-modern .main-area { min-height:100vh; border-radius:0; border:0; }
+          .layout-modern .sidebar { height:100vh; border-radius:0; }
+          .layout-professional .other-list,
+          .layout-dashboard .other-list { grid-template-columns:1fr; }
+        }
+        @media (max-width: 640px) {
+          .layout-minimal .suggestion-grid,
+          .layout-professional .suggestion-grid,
+          .layout-dashboard .suggestion-grid { grid-template-columns:1fr; }
+          .layout-minimal .topbar { width:calc(100% - 20px); }
+          .layout-dashboard .topbar { margin:8px; }
+          .layout-dashboard .chat-area { padding-left:14px; padding-right:14px; }
         }
       `}</style>
       {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
@@ -1986,7 +2174,7 @@ function Workspace() {
               >
                 <Layers size={16} />
                 <span className="layout-label">
-                  {WORKSPACE_LAYOUTS.find((layout) => layout.id === workspaceLayout)?.name || "Default"}
+                  {WORKSPACE_LAYOUTS.find((layout) => layout.id === workspaceLayout)?.name || "Classic"}
                 </span>
                 <span aria-hidden="true">▾</span>
               </button>
@@ -2001,6 +2189,7 @@ function Workspace() {
                       onClick={() => changeWorkspaceLayout(layout.id)}
                     >
                       <span>{layout.name}</span>
+                      <span className="layout-description">{layout.description}</span>
                       {workspaceLayout === layout.id && <small>✓</small>}
                     </button>
                   ))}
