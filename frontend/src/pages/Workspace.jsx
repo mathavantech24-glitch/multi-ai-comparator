@@ -2368,6 +2368,16 @@ function Workspace() {
         </div>
         {/* PROFILE */}
         <div className="sidebar-bottom">
+          <button
+            className="help-sidebar-button"
+            type="button"
+            onClick={openHelp}
+            aria-label="Open Help Center"
+          >
+            <CircleHelp size={18} />
+            <span>Help</span>
+            <ChevronRight size={16} />
+          </button>
           {/* PROFILE */}
 <div
             className="menu-container"
@@ -2438,7 +2448,7 @@ function Workspace() {
       {/* ===================================================
           MAIN
       =================================================== */}
-      <button className="help-floating-button" type="button" onClick={openHelp}><CircleHelp size={18}/> Help</button>
+      
       <main className="main-area">
         <header className="topbar">
           <div className="workspace-header-title">
