@@ -2605,39 +2605,9 @@ function Workspace() {
                       </div>
                       <div className="menu-divider" />
                       {/* PRESENTATION */}
-                      <button
-                        disabled
-                        type="button"
-                      >
-                        <span>
-                          ▤
-                        </span>
-                        <div>
-                          <strong>
-                            Create presentation
-                          </strong>
-                          <small>
-                            Coming next
-                          </small>
-                        </div>
-                      </button>
+                      
                       {/* DOCUMENT */}
-                      <button
-                        disabled
-                        type="button"
-                      >
-                        <span>
-                          📄
-                        </span>
-                        <div>
-                          <strong>
-                            Create document
-                          </strong>
-                          <small>
-                            Coming next
-                          </small>
-                        </div>
-                      </button>
+                      
                     </div>
                   )}
                 </div>
