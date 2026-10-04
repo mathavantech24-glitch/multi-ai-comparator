@@ -182,6 +182,9 @@ function Workspace() {
   const [enhancingPrompt, setEnhancingPrompt] = useState(false);
   const [enhancedPrompt, setEnhancedPrompt] = useState("");
   const [showEnhancedPrompt, setShowEnhancedPrompt] = useState(false);
+  const [composerLanguage, setComposerLanguage] = useState(
+    () => localStorage.getItem("composer_language") || "en-IN"
+  );
   // HELP CENTER
   const [showHelpMenu, setShowHelpMenu] = useState(false);
   const [helpPage, setHelpPage] = useState(null);
@@ -2108,6 +2111,52 @@ function Workspace() {
         .help-welcome { height:100%; display:grid; place-items:center; text-align:center; opacity:.72; }
         .help-welcome svg { margin-bottom:12px; }
         @media(max-width:700px){.help-shell{grid-template-columns:1fr;max-height:92vh}.help-nav{border-right:0;border-bottom:1px solid rgba(127,127,127,.16)}.help-content{padding:20px}.help-nav button.help-item{padding:10px}}
+        /* ---------------- COMPOSER COMPACT CONTROLS ---------------- */
+        .composer-icon-only {
+          width: 42px !important;
+          height: 42px !important;
+          min-width: 42px !important;
+          padding: 0 !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          gap: 0 !important;
+          border-radius: 11px !important;
+        }
+        .composer-voice-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        /* VoiceInput may render a language selector beside the microphone.
+           Keep the microphone control and hide secondary selector controls. */
+        .composer-voice-icon > * {
+          display: inline-flex;
+          align-items: center;
+        }
+        .composer-voice-icon select,
+        .composer-voice-icon [class*="language"],
+        .composer-voice-icon [class*="lang-"],
+        .composer-voice-icon button:not(:first-of-type) {
+          display: none !important;
+        }
+        .composer-voice-icon button:first-of-type {
+          width: 42px !important;
+          min-width: 42px !important;
+          height: 42px !important;
+          padding: 0 !important;
+          border-radius: 11px !important;
+          font-size: 0 !important;
+          gap: 0 !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+        }
+        .composer-voice-icon button:first-of-type svg {
+          width: 19px;
+          height: 19px;
+        }
+
         /* ---------------- PROMPT LIBRARY ---------------- */
         .prompt-library-overlay, .prompt-enhancer-overlay {
           position:fixed; inset:0; z-index:180; display:flex; align-items:center;
@@ -2904,6 +2953,31 @@ function Workspace() {
                         />
                       </div>
                       <div className="menu-divider" />
+                      <div className="menu-title">Voice language</div>
+                      {[
+                        ["en-IN", "English (India)"],
+                        ["ta-IN", "Tamil"],
+                        ["hi-IN", "Hindi"],
+                      ].map(([code, label]) => (
+                        <button
+                          key={code}
+                          type="button"
+                          className={composerLanguage === code ? "selected-menu-item" : ""}
+                          onClick={() => {
+                            setComposerLanguage(code);
+                            localStorage.setItem("composer_language", code);
+                            setShowTools(false);
+                          }}
+                        >
+                          <span>🌐</span>
+                          <div>
+                            <strong>{label}</strong>
+                            <small>{code}</small>
+                          </div>
+                          {composerLanguage === code && <span className="check">✓</span>}
+                        </button>
+                      ))}
+                      <div className="menu-divider" />
                       {/* PRESENTATION */}
                       
                       {/* DOCUMENT */}
@@ -2911,121 +2985,39 @@ function Workspace() {
                     </div>
                   )}
                 </div>
-                <button type="button" className={`workspace-search-toggle ${webSearchEnabled ? "active" : ""}`} aria-pressed={webSearchEnabled} disabled={loading || uploading} onClick={() => setWebSearchEnabled(value => !value)}><Globe size={16} /> Search</button>
                 <button
                   type="button"
-                  className="prompt-enhance-button"
+                  className={`workspace-search-toggle composer-icon-only ${webSearchEnabled ? "active" : ""}`}
+                  aria-pressed={webSearchEnabled}
+                  aria-label="Web Search"
+                  title="Web Search"
+                  disabled={loading || uploading}
+                  onClick={() => setWebSearchEnabled(value => !value)}
+                >
+                  <Globe size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="prompt-enhance-button composer-icon-only"
                   disabled={loading || uploading || enhancingPrompt || !prompt.trim()}
                   onClick={enhanceCurrentPrompt}
-                  title="Improve this prompt"
+                  aria-label={enhancingPrompt ? "Enhancing prompt" : "Enhance prompt"}
+                  title={enhancingPrompt ? "Enhancing..." : "Enhance prompt"}
                 >
-                  <WandSparkles size={16} />
-                  {enhancingPrompt ? "Enhancing..." : "Enhance"}
+                  <WandSparkles size={18} />
                 </button>
-                {/* =========================================
-                    MODEL SELECTOR
-                ========================================= */}
-                <div className="menu-container">
-                  <button
-                    className="model-selector"
-                    aria-expanded={showModels}
-                    disabled={loading || uploading}
-                    type="button"
-                    onClick={() => {
-                      setShowModels(
-                        (previous) =>
-                          !previous
-                      );
-                      setShowTools(
-                        false
-                      );
-                    }}
-                  >
-                    <span className="selector-icon">
-                      {
-                        selectedModelInfo.icon
-                      }
-                    </span>
-                    {
-                      selectedModelInfo.name
-                    }
-                    <span className="chevron">
-                      ▾
-                    </span>
-                  </button>
-                  {showModels && (
-                    <div className="popup-menu model-menu">
-                      <div className="menu-title">
-                        Choose AI mode
-                      </div>
-                      {MODEL_OPTIONS.map(
-                        (model) => (
-                          <button
-                            key={
-                              model.id
-                            }
-                            type="button"
-                            className={
-                              selectedModel ===
-                              model.id
-                                ? "selected-menu-item"
-                                : ""
-                            }
-                            onClick={() => {
-                              setSelectedModel(
-                                model.id
-                              );
-                              setShowModels(
-                                false
-                              );
-                            }}
-                          >
-                            <span className="menu-model-icon">
-                              {
-                                model.icon
-                              }
-                            </span>
-                            <div>
-                              <strong>
-                                {
-                                  model.name
-                                }
-                              </strong>
-                              <small>
-                                {model.id ===
-                                "compare"
-                                  ? "Compare all available models"
-                                  : model.id === "auto"
-                                    ? "Let the existing smart router choose"
-                                    : `Ask ${model.name} only`}
-                              </small>
-                            </div>
-                            {selectedModel ===
-                              model.id && (
-                              <span className="check">
-                                ✓
-                              </span>
-                            )}
-                          </button>
-                        )
-                      )}
-                    </div>
-                  )}
-                </div>
               </div>
               {/* ===========================================
                   VOICE INPUT
               =========================================== */}
-              <VoiceInput
-                onTranscript={
-                  handleVoiceTranscript
-                }
-                disabled={
-                  loading ||
-                  uploading
-                }
-                defaultLanguage="en-IN"
-              />
+              <div className="composer-voice-icon" title="Voice input">
+                <VoiceInput
+                  key={composerLanguage}
+                  onTranscript={handleVoiceTranscript}
+                  disabled={loading || uploading}
+                  defaultLanguage={composerLanguage}
+                />
+              </div>
               {/* ===========================================
                   SEND
               =========================================== */}
