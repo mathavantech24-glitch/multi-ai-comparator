@@ -7,7 +7,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import "../App.css";
 import "../Workspace.css";
-import { Sparkles, Plus, Search, PanelLeft, X, ArrowUp, ArrowUpRight, BookOpen, Code2, Layers, PenLine, ImagePlus, BarChart3, Globe, Library, Star, Trash2, Edit3, WandSparkles, Save } from "lucide-react";
+import { Sparkles, Plus, Search, PanelLeft, X, ArrowUp, ArrowUpRight, BookOpen, Code2, Layers, PenLine, ImagePlus, BarChart3, Globe, Library, Star, Trash2, Edit3, WandSparkles, Save, CircleHelp, ShieldCheck, FileText, Keyboard, Info, Bug, ChevronRight } from "lucide-react";
 import MarkdownRenderer from "../components/MarkdownRenderer";
 import CitationText from "../components/CitationText";
 import ResponseActions from "../components/ResponseActions";
@@ -182,6 +182,9 @@ function Workspace() {
   const [enhancingPrompt, setEnhancingPrompt] = useState(false);
   const [enhancedPrompt, setEnhancedPrompt] = useState("");
   const [showEnhancedPrompt, setShowEnhancedPrompt] = useState(false);
+  // HELP CENTER
+  const [showHelpMenu, setShowHelpMenu] = useState(false);
+  const [helpPage, setHelpPage] = useState(null);
 // =======================================================
   const [
     showModels,
@@ -1842,6 +1845,70 @@ function Workspace() {
       ?.toUpperCase() ||
     "U";
   // =======================================================
+  // HELP CENTER
+  // =======================================================
+  const openHelp = () => {
+    setShowHelpMenu(true);
+    setHelpPage(null);
+    setShowProfile(false);
+    setSidebarOpen(false);
+  };
+
+  const HELP_PAGES = {
+    center: {
+      title: "Help Center",
+      content: [
+        ["Compare AI models", "Choose Compare All to send one prompt to multiple AI models and view the top-ranked response."],
+        ["Prompt Library", "Save reusable prompts, organize them by category, favorite them, edit them, and insert them into the composer."],
+        ["Prompt Enhancer", "Write a prompt and select Enhance to improve its clarity and structure before sending."],
+        ["Web Search", "Enable Search when you want the AI response to use current web information and show sources."],
+        ["Files & images", "Use the attachment tools to upload supported files or images for analysis."],
+        ["Image Creator", "Open Image Creator from the sidebar to generate images from a text description."],
+      ],
+    },
+    privacy: {
+      title: "Privacy Center",
+      content: [
+        ["Account data", "Your signed-in account is used to keep your workspace and user-specific features separate."],
+        ["Conversation history", "Conversation history may be stored by the application so you can reopen previous chats."],
+        ["Uploads", "Only upload files you are comfortable processing through the application and its configured AI services."],
+        ["Web Search", "When Search is enabled, your query may be sent to the configured web-search service."],
+      ],
+    },
+    releases: {
+      title: "Release Notes",
+      content: [
+        ["Latest workspace", "Multiple workspace layouts: Classic, Modern, Minimal, Professional, and Dashboard."],
+        ["Prompt tools", "Added Prompt Library and Prompt Enhancer."],
+        ["AI tools", "Includes multi-model comparison, web search, file analysis, image generation, history, and visual comparison reports."],
+      ],
+    },
+    shortcuts: {
+      title: "Keyboard Shortcuts",
+      content: [
+        ["Enter", "Send the current prompt."],
+        ["Shift + Enter", "Insert a new line in the prompt."],
+        ["Escape", "Close open workspace menus."],
+      ],
+    },
+    about: {
+      title: "About Multi AI Comparator",
+      content: [
+        ["Multi AI Comparator", "A workspace for comparing multiple AI responses and using individual AI models from one interface."],
+        ["Workspace", "Includes comparison, prompt tools, search, uploads, image tools, history, and configurable layouts."],
+      ],
+    },
+    report: {
+      title: "Report a Problem",
+      content: [
+        ["Before reporting", "Copy the error message, note what you were doing, and include the browser or device when relevant."],
+        ["Troubleshooting", "Refresh the page, sign in again if the session expired, and retry the failed action."],
+        ["Developer details", "For technical errors, open the browser developer console and capture the first red error message."],
+      ],
+    },
+  };
+
+  // =======================================================
   // UI
   // =======================================================
   return (
@@ -2019,6 +2086,28 @@ function Workspace() {
         .layout-dashboard .composer-wrapper { max-width:1180px; }
 
 
+        /* ---------------- HELP CENTER ---------------- */
+        .help-sidebar-button { width:100%; display:flex; align-items:center; gap:10px; padding:10px 12px; border:0; border-radius:10px; background:transparent; color:inherit; cursor:pointer; font:inherit; text-align:left; }
+        .help-sidebar-button:hover { background:rgba(127,127,127,.09); }
+        .help-sidebar-button svg:last-child { margin-left:auto; opacity:.55; }
+        .help-overlay { position:fixed; inset:0; z-index:220; background:rgba(15,23,42,.38); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:20px; }
+        .help-shell { width:min(900px,96vw); min-height:520px; max-height:88vh; display:grid; grid-template-columns:280px minmax(0,1fr); overflow:hidden; border:1px solid rgba(127,127,127,.18); border-radius:22px; background:var(--surface,#fff); color:inherit; box-shadow:0 28px 90px rgba(0,0,0,.24); }
+        .help-nav { padding:18px; border-right:1px solid rgba(127,127,127,.16); }
+        .help-nav-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+        .help-nav-title h2 { margin:0; font-size:20px; }
+        .help-nav button.help-item { width:100%; display:flex; align-items:center; gap:11px; padding:12px; margin:3px 0; border:0; border-radius:11px; background:transparent; color:inherit; cursor:pointer; font:inherit; text-align:left; }
+        .help-nav button.help-item:hover,.help-nav button.help-item.active { background:rgba(127,127,127,.09); }
+        .help-nav .help-divider { height:1px; background:rgba(127,127,127,.16); margin:12px 4px; }
+        .help-content { padding:30px; overflow:auto; }
+        .help-content h2 { margin:0 0 7px; font-size:27px; }
+        .help-content-intro { margin:0 0 24px; opacity:.62; }
+        .help-topic { padding:16px 0; border-bottom:1px solid rgba(127,127,127,.14); }
+        .help-topic:last-child { border-bottom:0; }
+        .help-topic strong { display:block; margin-bottom:5px; }
+        .help-topic p { margin:0; opacity:.72; line-height:1.55; font-size:14px; }
+        .help-welcome { height:100%; display:grid; place-items:center; text-align:center; opacity:.72; }
+        .help-welcome svg { margin-bottom:12px; }
+        @media(max-width:700px){.help-shell{grid-template-columns:1fr;max-height:92vh}.help-nav{border-right:0;border-bottom:1px solid rgba(127,127,127,.16)}.help-content{padding:20px}.help-nav button.help-item{padding:10px}}
         /* ---------------- PROMPT LIBRARY ---------------- */
         .prompt-library-overlay, .prompt-enhancer-overlay {
           position:fixed; inset:0; z-index:180; display:flex; align-items:center;
@@ -2349,6 +2438,7 @@ function Workspace() {
       {/* ===================================================
           MAIN
       =================================================== */}
+      <button className="help-floating-button" type="button" onClick={openHelp}><CircleHelp size={18}/> Help</button>
       <main className="main-area">
         <header className="topbar">
           <div className="workspace-header-title">
@@ -2954,6 +3044,56 @@ function Workspace() {
           </div>
         </div>
       </main>
+      {/* ===================================================
+          HELP CENTER
+      =================================================== */}
+      {showHelpMenu && (
+        <div className="help-overlay" onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowHelpMenu(false);
+        }}>
+          <section className="help-shell" aria-label="Help">
+            <nav className="help-nav">
+              <div className="help-nav-title">
+                <h2>Help</h2>
+                <button className="prompt-icon-button" type="button" onClick={() => setShowHelpMenu(false)} aria-label="Close help"><X size={18}/></button>
+              </div>
+              {[
+                ["center","Help Center",CircleHelp],
+                ["privacy","Privacy Center",ShieldCheck],
+                ["releases","Release Notes",FileText],
+                ["shortcuts","Keyboard Shortcuts",Keyboard],
+              ].map(([id,label,Icon]) => (
+                <button key={id} className={`help-item ${helpPage === id ? "active" : ""}`} type="button" onClick={() => setHelpPage(id)}>
+                  <Icon size={19}/><span>{label}</span><ChevronRight size={15} style={{marginLeft:"auto",opacity:.5}}/>
+                </button>
+              ))}
+              <div className="help-divider"/>
+              {[
+                ["about","About",Info],
+                ["report","Report a Problem",Bug],
+              ].map(([id,label,Icon]) => (
+                <button key={id} className={`help-item ${helpPage === id ? "active" : ""}`} type="button" onClick={() => setHelpPage(id)}>
+                  <Icon size={19}/><span>{label}</span><ChevronRight size={15} style={{marginLeft:"auto",opacity:.5}}/>
+                </button>
+              ))}
+            </nav>
+            <div className="help-content">
+              {!helpPage ? (
+                <div className="help-welcome"><div><CircleHelp size={42}/><h2>How can we help?</h2><p>Select a Help topic to get started.</p></div></div>
+              ) : (
+                <>
+                  <h2>{HELP_PAGES[helpPage]?.title}</h2>
+                  <p className="help-content-intro">Multi AI Comparator support and guidance</p>
+                  {HELP_PAGES[helpPage]?.content.map(([title,description]) => (
+                    <div className="help-topic" key={title}><strong>{title}</strong><p>{description}</p></div>
+                  ))}
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* ===================================================
           PROMPT LIBRARY
       =================================================== */}
