@@ -339,6 +339,7 @@ image_history_collection = db["image_generations"]
 users_collection = db["users"]
 admin_logs_collection = db["admin_logs"]
 ai_models_collection = db["ai_models"]
+prompt_library_collection = db["prompt_library"]
 
 
 # ============================================================
@@ -447,6 +448,29 @@ class ImageGenerationRequest(BaseModel):
     )
     style: Optional[str] = "realistic"
     aspect_ratio: Optional[str] = "1:1"
+
+
+
+# ============================================================
+# PROMPT LIBRARY + PROMPT ENHANCER MODELS
+# ============================================================
+
+class PromptLibraryCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    prompt: str = Field(..., min_length=1, max_length=10000)
+    category: str = Field(default="General", max_length=60)
+    favorite: bool = False
+
+
+class PromptLibraryUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    prompt: Optional[str] = Field(default=None, min_length=1, max_length=10000)
+    category: Optional[str] = Field(default=None, max_length=60)
+    favorite: Optional[bool] = None
+
+
+class PromptEnhanceRequest(BaseModel):
+    prompt: str = Field(..., min_length=1, max_length=10000)
 
 
 # ============================================================
@@ -1558,6 +1582,238 @@ def run_vision_comparison(
                 ),
             }
         ]
+
+
+
+# ============================================================
+# PROMPT LIBRARY + PROMPT ENHANCER
+# ============================================================
+
+def serialize_prompt_library(document: dict):
+    if not document:
+        return None
+
+    return {
+        "id": str(document.get("_id", "")),
+        "title": document.get("title", ""),
+        "prompt": document.get("prompt", ""),
+        "category": document.get("category", "General"),
+        "favorite": bool(document.get("favorite", False)),
+        "created_at": (
+            document.get("created_at").isoformat()
+            if isinstance(document.get("created_at"), datetime)
+            else document.get("created_at")
+        ),
+        "updated_at": (
+            document.get("updated_at").isoformat()
+            if isinstance(document.get("updated_at"), datetime)
+            else document.get("updated_at")
+        ),
+    }
+
+
+@app.get("/prompts")
+async def get_prompt_library(
+    search: Optional[str] = None,
+    category: Optional[str] = None,
+    favorite: Optional[bool] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = get_user_id(current_user)
+    query = {"user_id": user_id}
+
+    if search and search.strip():
+        escaped = __import__("re").escape(search.strip())
+        query["$or"] = [
+            {"title": {"$regex": escaped, "$options": "i"}},
+            {"prompt": {"$regex": escaped, "$options": "i"}},
+            {"category": {"$regex": escaped, "$options": "i"}},
+        ]
+
+    if category and category.strip() and category.strip().lower() != "all":
+        query["category"] = category.strip()
+
+    if favorite is not None:
+        query["favorite"] = favorite
+
+    documents = (
+        prompt_library_collection
+        .find(query)
+        .sort([("favorite", -1), ("updated_at", -1)])
+    )
+
+    return {
+        "status": "success",
+        "prompts": [serialize_prompt_library(item) for item in documents],
+    }
+
+
+@app.post("/prompts")
+async def create_prompt_library_item(
+    request: PromptLibraryCreate,
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = get_user_id(current_user)
+    now = datetime.now(timezone.utc)
+
+    document = {
+        "user_id": user_id,
+        "title": request.title.strip(),
+        "prompt": request.prompt.strip(),
+        "category": request.category.strip() or "General",
+        "favorite": request.favorite,
+        "created_at": now,
+        "updated_at": now,
+    }
+
+    result = prompt_library_collection.insert_one(document)
+    document["_id"] = result.inserted_id
+
+    return {
+        "status": "success",
+        "message": "Prompt saved successfully.",
+        "prompt": serialize_prompt_library(document),
+    }
+
+
+@app.patch("/prompts/{prompt_id}")
+async def update_prompt_library_item(
+    prompt_id: str,
+    request: PromptLibraryUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = get_user_id(current_user)
+    object_id = create_object_id(prompt_id)
+
+    existing = prompt_library_collection.find_one({
+        "_id": object_id,
+        "user_id": user_id,
+    })
+    if not existing:
+        raise HTTPException(status_code=404, detail="Prompt not found.")
+
+    changes = request.model_dump(exclude_unset=True)
+
+    for key in ("title", "prompt", "category"):
+        if key in changes and isinstance(changes[key], str):
+            changes[key] = changes[key].strip()
+
+    if "category" in changes and not changes["category"]:
+        changes["category"] = "General"
+
+    changes["updated_at"] = datetime.now(timezone.utc)
+
+    prompt_library_collection.update_one(
+        {"_id": object_id, "user_id": user_id},
+        {"$set": changes},
+    )
+
+    updated = prompt_library_collection.find_one({
+        "_id": object_id,
+        "user_id": user_id,
+    })
+
+    return {
+        "status": "success",
+        "message": "Prompt updated successfully.",
+        "prompt": serialize_prompt_library(updated),
+    }
+
+
+@app.delete("/prompts/{prompt_id}")
+async def delete_prompt_library_item(
+    prompt_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    user_id = get_user_id(current_user)
+    object_id = create_object_id(prompt_id)
+
+    result = prompt_library_collection.delete_one({
+        "_id": object_id,
+        "user_id": user_id,
+    })
+
+    if result.deleted_count != 1:
+        raise HTTPException(status_code=404, detail="Prompt not found.")
+
+    return {
+        "status": "success",
+        "message": "Prompt deleted successfully.",
+    }
+
+
+def build_prompt_enhancer_instruction(prompt: str) -> str:
+    return (
+        "You are a prompt optimization assistant. Rewrite the user's prompt "
+        "into a clearer, more specific, well-structured AI prompt. Preserve "
+        "the original intent and facts. Do not answer the prompt itself. "
+        "Return only the improved prompt, with no introduction, quotation "
+        "marks, or explanation.\n\n"
+        f"Original prompt:\n{prompt.strip()}"
+    )
+
+
+@app.post("/prompt-enhance")
+async def enhance_user_prompt(
+    request: PromptEnhanceRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    original_prompt = request.prompt.strip()
+    enhancer_prompt = build_prompt_enhancer_instruction(original_prompt)
+
+    candidates = []
+
+    if GEMINI_AVAILABLE and get_gemini_response is not None and is_model_enabled("gemini"):
+        candidates.append(("Gemini", get_gemini_response))
+
+    if OPENROUTER_AVAILABLE and get_openrouter_response is not None and is_model_enabled("openrouter"):
+        candidates.append(("OpenRouter", get_openrouter_response))
+
+    if DEEPSEEK_AVAILABLE and get_deepseek_response is not None and is_model_enabled("deepseek"):
+        candidates.append(("DeepSeek", get_deepseek_response))
+
+    if QWEN_AVAILABLE and get_qwen_response is not None and is_model_enabled("qwen"):
+        candidates.append(("Qwen", get_qwen_response))
+
+    if not candidates:
+        raise HTTPException(
+            status_code=503,
+            detail="No AI model is currently available for prompt enhancement.",
+        )
+
+    errors = []
+
+    for model_name, model_function in candidates:
+        try:
+            result = model_function(enhancer_prompt)
+
+            if isinstance(result, dict):
+                enhanced = str(
+                    result.get("response")
+                    or result.get("text")
+                    or result.get("content")
+                    or ""
+                ).strip()
+            else:
+                enhanced = str(result or "").strip()
+
+            if enhanced:
+                return {
+                    "status": "success",
+                    "original_prompt": original_prompt,
+                    "enhanced_prompt": enhanced,
+                    "model": model_name,
+                }
+
+            errors.append(f"{model_name}: empty response")
+
+        except Exception as error:
+            errors.append(f"{model_name}: {error}")
+
+    raise HTTPException(
+        status_code=502,
+        detail="Prompt enhancement failed. " + " | ".join(errors[:3]),
+    )
 
 
 # ============================================================

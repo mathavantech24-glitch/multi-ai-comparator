@@ -7,7 +7,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import "../App.css";
 import "../Workspace.css";
-import { Sparkles, Plus, Search, PanelLeft, X, ArrowUp, ArrowUpRight, BookOpen, Code2, Layers, PenLine, ImagePlus, BarChart3, Globe } from "lucide-react";
+import { Sparkles, Plus, Search, PanelLeft, X, ArrowUp, ArrowUpRight, BookOpen, Code2, Layers, PenLine, ImagePlus, BarChart3, Globe, Library, Star, Trash2, Edit3, WandSparkles, Save } from "lucide-react";
 import MarkdownRenderer from "../components/MarkdownRenderer";
 import CitationText from "../components/CitationText";
 import ResponseActions from "../components/ResponseActions";
@@ -165,6 +165,23 @@ function Workspace() {
     webSearchEnabled,
     setWebSearchEnabled,
   ] = useState(false);
+  // =======================================================
+  // PROMPT LIBRARY + PROMPT ENHANCER STATES
+  // =======================================================
+  const [showPromptLibrary, setShowPromptLibrary] = useState(false);
+  const [promptLibrary, setPromptLibrary] = useState([]);
+  const [promptLibraryLoading, setPromptLibraryLoading] = useState(false);
+  const [promptLibrarySearch, setPromptLibrarySearch] = useState("");
+  const [promptLibraryCategory, setPromptLibraryCategory] = useState("All");
+  const [promptEditor, setPromptEditor] = useState(null);
+  const [promptEditorTitle, setPromptEditorTitle] = useState("");
+  const [promptEditorText, setPromptEditorText] = useState("");
+  const [promptEditorCategory, setPromptEditorCategory] = useState("General");
+  const [promptSaving, setPromptSaving] = useState(false);
+
+  const [enhancingPrompt, setEnhancingPrompt] = useState(false);
+  const [enhancedPrompt, setEnhancedPrompt] = useState("");
+  const [showEnhancedPrompt, setShowEnhancedPrompt] = useState(false);
 // =======================================================
   const [
     showModels,
@@ -349,6 +366,136 @@ function Workspace() {
       }
     };
   // =======================================================
+  // PROMPT LIBRARY
+  // =======================================================
+  const loadPromptLibrary = async () => {
+    if (!getToken()) return;
+    setPromptLibraryLoading(true);
+    try {
+      const data = await authFetch(`${API_URL}/prompts`);
+      setPromptLibrary(Array.isArray(data?.prompts) ? data.prompts : []);
+    } catch (err) {
+      setError(err.message || "Unable to load prompt library.");
+    } finally {
+      setPromptLibraryLoading(false);
+    }
+  };
+
+  const openPromptLibrary = () => {
+    setShowPromptLibrary(true);
+    setSidebarOpen(false);
+    setShowTools(false);
+    setShowModels(false);
+    loadPromptLibrary();
+  };
+
+  const openPromptEditor = (item = null) => {
+    setPromptEditor(item || { mode: "create" });
+    setPromptEditorTitle(item?.title || "");
+    setPromptEditorText(item?.prompt || "");
+    setPromptEditorCategory(item?.category || "General");
+  };
+
+  const closePromptEditor = () => {
+    setPromptEditor(null);
+    setPromptEditorTitle("");
+    setPromptEditorText("");
+    setPromptEditorCategory("General");
+  };
+
+  const savePromptLibraryItem = async () => {
+    const title = promptEditorTitle.trim();
+    const savedPrompt = promptEditorText.trim();
+    if (!title || !savedPrompt) {
+      setError("Prompt title and prompt text are required.");
+      return;
+    }
+
+    setPromptSaving(true);
+    try {
+      const editing = Boolean(promptEditor?.id);
+      await authFetch(
+        editing ? `${API_URL}/prompts/${promptEditor.id}` : `${API_URL}/prompts`,
+        {
+          method: editing ? "PATCH" : "POST",
+          body: JSON.stringify({
+            title,
+            prompt: savedPrompt,
+            category: promptEditorCategory.trim() || "General",
+          }),
+        }
+      );
+      closePromptEditor();
+      await loadPromptLibrary();
+    } catch (err) {
+      setError(err.message || "Unable to save prompt.");
+    } finally {
+      setPromptSaving(false);
+    }
+  };
+
+  const deletePromptLibraryItem = async (promptId) => {
+    if (!window.confirm("Delete this saved prompt?")) return;
+    try {
+      await authFetch(`${API_URL}/prompts/${promptId}`, { method: "DELETE" });
+      setPromptLibrary((items) => items.filter((item) => item.id !== promptId));
+    } catch (err) {
+      setError(err.message || "Unable to delete prompt.");
+    }
+  };
+
+  const togglePromptFavorite = async (item) => {
+    try {
+      const data = await authFetch(`${API_URL}/prompts/${item.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ favorite: !item.favorite }),
+      });
+      setPromptLibrary((items) =>
+        items.map((entry) => (entry.id === item.id ? data.prompt : entry))
+      );
+    } catch (err) {
+      setError(err.message || "Unable to update favorite.");
+    }
+  };
+
+  const useLibraryPrompt = (item) => {
+    setPrompt(item.prompt || "");
+    setShowPromptLibrary(false);
+    setSidebarOpen(false);
+    window.setTimeout(() => textareaRef.current?.focus(), 80);
+  };
+
+  const enhanceCurrentPrompt = async () => {
+    const cleanPrompt = prompt.trim();
+    if (!cleanPrompt || loading || uploading || enhancingPrompt) return;
+
+    setEnhancingPrompt(true);
+    setEnhancedPrompt("");
+    setShowEnhancedPrompt(true);
+    setError("");
+
+    try {
+      const data = await authFetch(`${API_URL}/prompt-enhance`, {
+        method: "POST",
+        body: JSON.stringify({ prompt: cleanPrompt }),
+      });
+      setEnhancedPrompt(data?.enhanced_prompt || "");
+    } catch (err) {
+      setShowEnhancedPrompt(false);
+      setError(err.message || "Unable to enhance prompt.");
+    } finally {
+      setEnhancingPrompt(false);
+    }
+  };
+
+  const useEnhancedPrompt = () => {
+    if (!enhancedPrompt.trim()) return;
+    setPrompt(enhancedPrompt.trim());
+    setShowEnhancedPrompt(false);
+    window.setTimeout(() => textareaRef.current?.focus(), 80);
+  };
+
+  // =======================================================
   // LOAD HISTORY
   // =======================================================
   const loadHistory =
@@ -413,6 +560,7 @@ function Workspace() {
     loadCurrentUser();
     loadHistory();
     loadImageRecents();
+    loadPromptLibrary();
   }, []);
   // =======================================================
   // AUTO SCROLL
@@ -1870,6 +2018,57 @@ function Workspace() {
         }
         .layout-dashboard .composer-wrapper { max-width:1180px; }
 
+
+        /* ---------------- PROMPT LIBRARY ---------------- */
+        .prompt-library-overlay, .prompt-enhancer-overlay {
+          position:fixed; inset:0; z-index:180; display:flex; align-items:center;
+          justify-content:center; padding:22px; background:rgba(15,23,42,.46);
+          backdrop-filter:blur(5px);
+        }
+        .prompt-library-panel, .prompt-enhancer-panel {
+          width:min(980px,96vw); max-height:88vh; overflow:auto; background:var(--surface,#fff);
+          color:inherit; border:1px solid rgba(127,127,127,.18); border-radius:20px;
+          box-shadow:0 30px 90px rgba(0,0,0,.24); padding:22px;
+        }
+        .prompt-enhancer-panel { width:min(760px,96vw); }
+        .prompt-module-header { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin-bottom:18px; }
+        .prompt-module-header h2 { margin:0 0 4px; font-size:24px; }
+        .prompt-module-header p { margin:0; opacity:.65; font-size:13px; }
+        .prompt-module-actions { display:flex; gap:8px; }
+        .prompt-primary, .prompt-secondary, .prompt-icon-button, .prompt-enhance-button {
+          border:1px solid rgba(127,127,127,.2); border-radius:10px; font:inherit; cursor:pointer;
+          color:inherit; background:rgba(127,127,127,.06);
+        }
+        .prompt-primary { padding:10px 14px; background:#111827; color:#fff; border-color:#111827; font-weight:700; }
+        .prompt-secondary { padding:9px 12px; }
+        .prompt-icon-button { width:36px; height:36px; display:grid; place-items:center; }
+        .prompt-library-toolbar { display:grid; grid-template-columns:minmax(0,1fr) 190px; gap:10px; margin-bottom:16px; }
+        .prompt-library-toolbar input, .prompt-library-toolbar select,
+        .prompt-editor-form input, .prompt-editor-form select, .prompt-editor-form textarea {
+          width:100%; box-sizing:border-box; border:1px solid rgba(127,127,127,.2);
+          border-radius:10px; background:transparent; color:inherit; padding:11px 12px; font:inherit;
+        }
+        .prompt-library-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+        .prompt-library-card { border:1px solid rgba(127,127,127,.18); border-radius:14px; padding:14px; background:rgba(127,127,127,.035); }
+        .prompt-library-card-head { display:flex; justify-content:space-between; gap:10px; }
+        .prompt-library-card h3 { margin:0; font-size:16px; }
+        .prompt-category { display:inline-block; margin-top:7px; font-size:11px; opacity:.65; }
+        .prompt-library-card p { margin:12px 0; font-size:13px; line-height:1.55; opacity:.82; white-space:pre-wrap; }
+        .prompt-card-actions { display:flex; flex-wrap:wrap; gap:7px; }
+        .prompt-editor-form { display:grid; gap:10px; margin:14px 0 20px; padding:14px; border:1px solid rgba(127,127,127,.16); border-radius:14px; }
+        .prompt-editor-form textarea { min-height:150px; resize:vertical; }
+        .prompt-editor-actions { display:flex; justify-content:flex-end; gap:8px; }
+        .prompt-enhance-button { display:flex; align-items:center; gap:7px; padding:8px 11px; font-weight:700; }
+        .prompt-enhance-button:hover { background:rgba(127,127,127,.1); }
+        .enhanced-prompt-box { margin:14px 0; padding:14px; border:1px solid rgba(127,127,127,.18); border-radius:12px; white-space:pre-wrap; line-height:1.55; }
+        .enhancer-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+        .prompt-empty { padding:32px; text-align:center; opacity:.65; border:1px dashed rgba(127,127,127,.25); border-radius:14px; grid-column:1/-1; }
+        @media (max-width:700px) {
+          .prompt-library-grid { grid-template-columns:1fr; }
+          .prompt-library-toolbar { grid-template-columns:1fr; }
+          .prompt-library-panel, .prompt-enhancer-panel { padding:16px; border-radius:16px; }
+        }
+
         @media (max-width: 1100px) {
           .layout-professional .suggestion-grid,
           .layout-dashboard .suggestion-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -1925,6 +2124,7 @@ function Workspace() {
         <nav className="workspace-shortcuts" aria-label="Creative tools">
           <button onClick={() => { setShowImageCreator(true); setSidebarOpen(false); }}><ImagePlus size={18} /> Create an image <ArrowUpRight size={15} /></button>
           <button onClick={openAIReport}><BarChart3 size={18} /> Comparison report <ArrowUpRight size={15} /></button>
+          <button onClick={openPromptLibrary}><Library size={18} /> Prompt Library <ArrowUpRight size={15} /></button>
         </nav>
         <label className="history-search"><Search size={16} /><input aria-label="Search conversation history" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} placeholder="Search your chats" /></label>
         {/* HISTORY */}
@@ -2612,6 +2812,16 @@ function Workspace() {
                   )}
                 </div>
                 <button type="button" className={`workspace-search-toggle ${webSearchEnabled ? "active" : ""}`} aria-pressed={webSearchEnabled} disabled={loading || uploading} onClick={() => setWebSearchEnabled(value => !value)}><Globe size={16} /> Search</button>
+                <button
+                  type="button"
+                  className="prompt-enhance-button"
+                  disabled={loading || uploading || enhancingPrompt || !prompt.trim()}
+                  onClick={enhanceCurrentPrompt}
+                  title="Improve this prompt"
+                >
+                  <WandSparkles size={16} />
+                  {enhancingPrompt ? "Enhancing..." : "Enhance"}
+                </button>
                 {/* =========================================
                     MODEL SELECTOR
                 ========================================= */}
@@ -2744,6 +2954,132 @@ function Workspace() {
           </div>
         </div>
       </main>
+      {/* ===================================================
+          PROMPT LIBRARY
+      =================================================== */}
+      {showPromptLibrary && (
+        <div className="prompt-library-overlay" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setShowPromptLibrary(false);
+        }}>
+          <section className="prompt-library-panel" aria-label="Prompt Library">
+            <div className="prompt-module-header">
+              <div>
+                <h2>Prompt Library</h2>
+                <p>Save, organize, favorite and reuse your best prompts.</p>
+              </div>
+              <div className="prompt-module-actions">
+                <button className="prompt-primary" type="button" onClick={() => openPromptEditor()}>
+                  <Plus size={16} /> New Prompt
+                </button>
+                <button className="prompt-icon-button" type="button" onClick={() => setShowPromptLibrary(false)} aria-label="Close">
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            {promptEditor && (
+              <div className="prompt-editor-form">
+                <input value={promptEditorTitle} onChange={(e) => setPromptEditorTitle(e.target.value)} placeholder="Prompt title" />
+                <select value={promptEditorCategory} onChange={(e) => setPromptEditorCategory(e.target.value)}>
+                  <option>General</option>
+                  <option>Coding</option>
+                  <option>Study</option>
+                  <option>Writing</option>
+                  <option>Research</option>
+                  <option>Creative</option>
+                </select>
+                <textarea value={promptEditorText} onChange={(e) => setPromptEditorText(e.target.value)} placeholder="Write your reusable prompt..." />
+                <div className="prompt-editor-actions">
+                  <button className="prompt-secondary" type="button" onClick={closePromptEditor}>Cancel</button>
+                  <button className="prompt-primary" type="button" disabled={promptSaving} onClick={savePromptLibraryItem}>
+                    <Save size={16} /> {promptSaving ? "Saving..." : "Save Prompt"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="prompt-library-toolbar">
+              <input value={promptLibrarySearch} onChange={(e) => setPromptLibrarySearch(e.target.value)} placeholder="Search saved prompts..." />
+              <select value={promptLibraryCategory} onChange={(e) => setPromptLibraryCategory(e.target.value)}>
+                <option>All</option>
+                <option>General</option>
+                <option>Coding</option>
+                <option>Study</option>
+                <option>Writing</option>
+                <option>Research</option>
+                <option>Creative</option>
+              </select>
+            </div>
+
+            <div className="prompt-library-grid">
+              {promptLibraryLoading ? (
+                <div className="prompt-empty">Loading prompt library...</div>
+              ) : (() => {
+                const query = promptLibrarySearch.trim().toLowerCase();
+                const items = promptLibrary.filter((item) => {
+                  const matchesCategory = promptLibraryCategory === "All" || item.category === promptLibraryCategory;
+                  const haystack = `${item.title || ""} ${item.prompt || ""} ${item.category || ""}`.toLowerCase();
+                  return matchesCategory && (!query || haystack.includes(query));
+                });
+                if (!items.length) return <div className="prompt-empty">No saved prompts found.</div>;
+                return items.map((item) => (
+                  <article className="prompt-library-card" key={item.id}>
+                    <div className="prompt-library-card-head">
+                      <div>
+                        <h3>{item.title}</h3>
+                        <span className="prompt-category">{item.category || "General"}</span>
+                      </div>
+                      <button className="prompt-icon-button" type="button" onClick={() => togglePromptFavorite(item)} title="Favorite">
+                        <Star size={17} fill={item.favorite ? "currentColor" : "none"} />
+                      </button>
+                    </div>
+                    <p>{item.prompt}</p>
+                    <div className="prompt-card-actions">
+                      <button className="prompt-primary" type="button" onClick={() => useLibraryPrompt(item)}>Use Prompt</button>
+                      <button className="prompt-secondary" type="button" onClick={() => openPromptEditor(item)}><Edit3 size={15} /> Edit</button>
+                      <button className="prompt-secondary" type="button" onClick={() => deletePromptLibraryItem(item.id)}><Trash2 size={15} /> Delete</button>
+                    </div>
+                  </article>
+                ));
+              })()}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ===================================================
+          PROMPT ENHANCER
+      =================================================== */}
+      {showEnhancedPrompt && (
+        <div className="prompt-enhancer-overlay" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !enhancingPrompt) setShowEnhancedPrompt(false);
+        }}>
+          <section className="prompt-enhancer-panel" aria-label="Prompt Enhancer">
+            <div className="prompt-module-header">
+              <div>
+                <h2><WandSparkles size={21} /> Prompt Enhancer</h2>
+                <p>Improve clarity and structure before sending your prompt.</p>
+              </div>
+              <button className="prompt-icon-button" type="button" disabled={enhancingPrompt} onClick={() => setShowEnhancedPrompt(false)} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            {enhancingPrompt ? (
+              <div className="prompt-empty">Enhancing your prompt...</div>
+            ) : (
+              <>
+                <div className="enhanced-prompt-box">{enhancedPrompt || "No enhanced prompt returned."}</div>
+                <div className="enhancer-actions">
+                  <button className="prompt-secondary" type="button" onClick={() => setShowEnhancedPrompt(false)}>Cancel</button>
+                  <button className="prompt-secondary" type="button" onClick={enhanceCurrentPrompt}>Regenerate</button>
+                  <button className="prompt-primary" type="button" disabled={!enhancedPrompt.trim()} onClick={useEnhancedPrompt}>Use Enhanced</button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
       {/* ===================================================
           IMAGE CREATOR
       =================================================== */}
