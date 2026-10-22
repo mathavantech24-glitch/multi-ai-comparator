@@ -806,3 +806,119 @@ def generate_image(
         "height": height,
 
     }
+
+# ============================================================
+# HYBRID FALLBACK EXTENSION
+# Primary: Hugging Face (original implementation above)
+# Secondary: Pollinations (requires its own API key and budget)
+# ============================================================
+
+import logging
+from urllib.parse import quote
+
+_logger = logging.getLogger(__name__)
+_original_generate_image = generate_image
+_original_get_image_generation_status = get_image_generation_status
+
+
+def _pollinations_key():
+    return os.getenv("POLLINATIONS_API_KEY", "").strip()
+
+
+def _fallback_enabled():
+    return os.getenv("IMAGE_FALLBACK_ENABLED", "true").lower() in ("true", "1", "yes")
+
+
+def _generate_pollinations(prompt, style, aspect_ratio):
+    import requests
+    from PIL import Image
+
+    key = _pollinations_key()
+    if not key:
+        raise RuntimeError("Pollinations fallback is not configured: POLLINATIONS_API_KEY missing")
+
+    model = os.getenv("POLLINATIONS_IMAGE_MODEL", "flux").strip() or "flux"
+    width, height = get_image_size(aspect_ratio)
+    final_prompt = build_image_prompt(prompt, style)
+    # Encode the prompt as a single URL path component; do not expose the key in the URL.
+    url = "https://gen.pollinations.ai/image/" + quote(final_prompt, safe="")
+    response = requests.get(
+        url,
+        params={"model": model, "width": width, "height": height},
+        headers={"Authorization": f"Bearer {key}", "Accept": "image/*"},
+        timeout=(10, 120),
+    )
+    if response.status_code != 200:
+        raise RuntimeError(f"Pollinations returned HTTP {response.status_code}")
+    if not response.headers.get("content-type", "").lower().startswith("image/"):
+        raise RuntimeError("Pollinations did not return image content")
+    if len(response.content) > 20 * 1024 * 1024:
+        raise RuntimeError("Pollinations image exceeded 20 MB limit")
+    try:
+        with Image.open(io.BytesIO(response.content)) as loaded:
+            loaded.load()
+            image = loaded.convert("RGB")
+    except Exception as error:
+        raise RuntimeError("Pollinations returned invalid image data") from error
+    return image, model
+
+
+def get_image_generation_status() -> Dict:
+    """Preserve original status keys; add fallback metadata."""
+    status = _original_get_image_generation_status()
+    fallback_ready = _fallback_enabled() and bool(_pollinations_key())
+    status["available"] = bool(status["available"] or fallback_ready)
+    status["fallback_enabled"] = _fallback_enabled()
+    status["fallback_configured"] = fallback_ready
+    status["fallback_provider"] = "Pollinations"
+    status["fallback_model"] = os.getenv("POLLINATIONS_IMAGE_MODEL", "flux")
+    return status
+
+
+def generate_image(
+    prompt: str,
+    style: Optional[str] = "auto",
+    aspect_ratio: Optional[str] = "1:1",
+) -> Dict:
+    """Generate via Hugging Face, automatically falling back to Pollinations.
+
+    The original return fields are preserved on both paths. Provider calls may
+    consume credits; the fallback is not guaranteed to be free or available.
+    """
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        raise ValueError("Image prompt cannot be empty.")
+    started = time.perf_counter()
+    primary_error = None
+    try:
+        return _original_generate_image(clean_prompt, style, aspect_ratio)
+    except Exception as error:
+        primary_error = error
+        _logger.warning("Primary image provider failed: %s", type(error).__name__)
+
+    if not _fallback_enabled() or not _pollinations_key():
+        raise RuntimeError(
+            "Primary image generation failed and fallback is disabled or not configured: "
+            + str(primary_error)
+        ) from primary_error
+
+    try:
+        image, model = _generate_pollinations(clean_prompt, style, aspect_ratio)
+        width, height = image.size
+        return {
+            "image_url": image_to_data_url(image),
+            "provider": "Pollinations",
+            "model": model,
+            "generation_time": round(time.perf_counter() - started, 3),
+            "style": style or "auto",
+            "aspect_ratio": aspect_ratio or "1:1",
+            "width": width,
+            "height": height,
+        }
+    except Exception as fallback_error:
+        _logger.warning("Fallback image provider failed: %s", type(fallback_error).__name__)
+        raise RuntimeError(
+            "Image generation unavailable from both providers. "
+            f"Primary: {primary_error}. "
+            f"Fallback: {fallback_error}."
+        ) from fallback_error
