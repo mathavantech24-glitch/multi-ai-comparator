@@ -1,858 +1,624 @@
+
 import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
-  Link,
-  useNavigate,
-} from "react-router-dom";
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  UserRound,
+  Sparkles,
+  ShieldCheck,
+} from "lucide-react";
 
+import "./Auth.css";
 
 const API_URL =
   "https://multi-ai-comparator-api.onrender.com";
 
-
 function Register() {
-  const navigate =
-    useNavigate();
+  const navigate = useNavigate();
 
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
-  const [name, setName] =
-    useState("");
-
-  const [email, setEmail] =
-    useState("");
-
-  const [password, setPassword] =
-    useState("");
-
-  const [
-    confirmPassword,
-    setConfirmPassword,
-  ] = useState("");
-
-
-  const [
-    showPassword,
-    setShowPassword,
-  ] = useState(false);
-
-
-  const [loading, setLoading] =
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] =
     useState(false);
 
-  const [error, setError] =
-    useState("");
-
-  const [success, setSuccess] =
-    useState("");
-
-
-  // =========================================================
-  // ALREADY LOGGED IN
-  // =========================================================
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    const token =
-      localStorage.getItem(
-        "access_token"
-      );
-
+    const token = localStorage.getItem("access_token");
 
     if (token) {
-      navigate("/", {
-        replace: true,
-      });
+      navigate("/", { replace: true });
     }
-
   }, [navigate]);
 
+  const passwordChecks = [
+    {
+      label: "At least 8 characters",
+      valid: password.length >= 8,
+    },
+    {
+      label: "One uppercase letter",
+      valid: /[A-Z]/.test(password),
+    },
+    {
+      label: "One lowercase letter",
+      valid: /[a-z]/.test(password),
+    },
+    {
+      label: "One number",
+      valid: /\d/.test(password),
+    },
+    {
+      label: "One special character",
+      valid: /[^A-Za-z0-9]/.test(password),
+    },
+  ];
 
-  // =========================================================
-  // REGISTER
-  // =========================================================
+  const isPasswordValid = passwordChecks.every(
+    (check) => check.valid
+  );
 
-  const handleSubmit =
-    async (event) => {
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-      event.preventDefault();
+    setError("");
+    setSuccess("");
 
-      setError("");
-      setSuccess("");
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
+    if (cleanName.length < 2) {
+      setError("Please enter your full name.");
+      return;
+    }
 
-      const cleanName =
-        name.trim();
+    if (!cleanEmail) {
+      setError("Please enter your email address.");
+      return;
+    }
 
-      const cleanEmail =
-        email.trim();
+    if (!isPasswordValid) {
+      setError(
+        "Please meet all password requirements before continuing."
+      );
+      return;
+    }
 
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
 
-      if (cleanName.length < 2) {
-        setError(
-          "Please enter your full name."
-        );
+    try {
+      setLoading(true);
 
-        return;
-      }
+      const response = await fetch(
+        `${API_URL}/auth/register`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            name: cleanName,
+            email: cleanEmail,
+            password,
+          }),
+        }
+      );
 
-
-      if (!cleanEmail) {
-        setError(
-          "Please enter your email address."
-        );
-
-        return;
-      }
-
-
-      if (password.length < 8) {
-        setError(
-          "Password must contain at least 8 characters."
-        );
-
-        return;
-      }
-
-
-      if (
-        password !==
-        confirmPassword
-      ) {
-        setError(
-          "Passwords do not match."
-        );
-
-        return;
-      }
-
+      let data = {};
 
       try {
-        setLoading(true);
-
-
-        const response =
-          await fetch(
-            `${API_URL}/auth/register`,
-            {
-              method: "POST",
-
-              headers: {
-                "Content-Type":
-                  "application/json",
-              },
-
-              body: JSON.stringify({
-                name: cleanName,
-                email: cleanEmail,
-                password: password,
-              }),
-            }
-          );
-
-
-        let data = {};
-
-        try {
-          data =
-            await response.json();
-        } catch {
-          data = {};
-        }
-
-
-        if (!response.ok) {
-          throw new Error(
-            data.detail ||
-              data.message ||
-              "Registration failed."
-          );
-        }
-
-
-        setSuccess(
-          "Account created successfully. You can now sign in."
-        );
-
-
-        // ===================================================
-        // REDIRECT TO LOGIN
-        // ===================================================
-
-        setTimeout(() => {
-          navigate(
-            "/login",
-            {
-              replace: true,
-            }
-          );
-        }, 1200);
-
-      } catch (err) {
-        console.error(
-          "Registration error:",
-          err
-        );
-
-
-        setError(
-          err.message ||
-            "Unable to connect to the server."
-        );
-
-      } finally {
-        setLoading(false);
+        data = await response.json();
+      } catch {
+        data = {};
       }
-    };
 
+      if (!response.ok) {
+        const detail = data.detail || data.message;
 
-  // =========================================================
-  // GOOGLE REGISTER / LOGIN
-  //
-  // OAuth automatically creates the user if they do not
-  // already exist.
-  // =========================================================
+        throw new Error(
+          typeof detail === "string"
+            ? detail
+            : "Registration failed. Please try again."
+        );
+      }
+
+      setSuccess(
+        "Account created successfully. Redirecting you to sign in..."
+      );
+
+      window.setTimeout(() => {
+        navigate("/login", { replace: true });
+      }, 1500);
+    } catch (err) {
+      console.error("Registration error:", err);
+
+      setError(
+        err.message || "Unable to connect to the server."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGoogleAuth = () => {
     setError("");
-
-    window.location.href =
-      `${API_URL}/auth/google`;
+    window.location.href = `${API_URL}/auth/google`;
   };
-
-
-  // =========================================================
-  // GITHUB REGISTER / LOGIN
-  // =========================================================
 
   const handleGitHubAuth = () => {
     setError("");
-
-    window.location.href =
-      `${API_URL}/auth/github`;
+    window.location.href = `${API_URL}/auth/github`;
   };
 
-
-  // =========================================================
-  // UI
-  // =========================================================
+  const busy = loading;
 
   return (
-    <div style={styles.page}>
+    <div className="auth-page">
+      {/* TOP NAVIGATION */}
 
-      <div style={styles.card}>
+      <header className="auth-topbar">
+        <Link className="auth-brand" to="/">
+          <span className="auth-brand-mark">
+            <Sparkles size={19} />
+          </span>
 
-        <div style={styles.logo}>
-          AI
+          <span className="auth-brand-copy">
+            <span className="auth-brand-name">
+              Multi AI
+            </span>
+
+            <span className="auth-brand-tagline">
+              Compare. Discover. Create.
+            </span>
+          </span>
+        </Link>
+
+        <div className="auth-topbar-note">
+          Already have an account?{" "}
+          <Link to="/login">Sign in</Link>
         </div>
+      </header>
 
+      <main className="auth-layout">
+        {/* LEFT SHOWCASE */}
 
-        <h1 style={styles.heading}>
-          Create account
-        </h1>
+        <section className="auth-showcase">
+          <div className="auth-showcase-copy">
+            <div className="auth-eyebrow">
+              <Sparkles size={13} />
+              Start your AI journey
+            </div>
 
+            <h2>
+              Think bigger.
+              <br />
+              <span>Explore every answer.</span>
+            </h2>
 
-        <p style={styles.subtitle}>
-          Create your account to start
-          using the AI workspace.
-        </p>
+            <p className="auth-showcase-description">
+              Create your account and discover a smarter
+              way to compare multiple AI models, explore
+              different perspectives, and improve your
+              decisions.
+            </p>
 
+            {/* WORKSPACE PREVIEW */}
 
-        {/* ===================================================
-            REGISTRATION FORM
-        ==================================================== */}
+            <div className="auth-preview">
+              <div className="auth-preview-head">
+                <div className="auth-preview-title">
+                  <Sparkles size={14} />
+                  Multi AI Workspace
+                </div>
 
-        <form
-          onSubmit={handleSubmit}
-          style={styles.form}
-        >
+                <span className="auth-preview-status">
+                  Your journey starts here
+                </span>
+              </div>
 
-          {/* NAME */}
+              <div className="auth-preview-prompt">
+                One workspace. Multiple AI models.
+                More possibilities.
+              </div>
 
-          <div style={styles.formGroup}>
+              <div className="auth-model-row">
+                <span className="auth-model-chip active">
+                  Compare All
+                </span>
 
-            <label
-              htmlFor="register-name"
-              style={styles.label}
-            >
-              Full Name
-            </label>
+                <span className="auth-model-chip">
+                  Gemini
+                </span>
 
-            <input
-              id="register-name"
-              type="text"
-              value={name}
-              onChange={(event) =>
-                setName(
-                  event.target.value
-                )
-              }
-              placeholder="Your name"
-              autoComplete="name"
-              disabled={loading}
-              style={styles.input}
-              required
-            />
+                <span className="auth-model-chip">
+                  DeepSeek
+                </span>
 
+                <span className="auth-model-chip">
+                  OpenRouter
+                </span>
+              </div>
+            </div>
           </div>
 
+          <div className="auth-showcase-foot">
+            <span>
+              <ShieldCheck size={14} />
+              Secure registration
+            </span>
 
-          {/* EMAIL */}
-
-          <div style={styles.formGroup}>
-
-            <label
-              htmlFor="register-email"
-              style={styles.label}
-            >
-              Email Address
-            </label>
-
-            <input
-              id="register-email"
-              type="email"
-              value={email}
-              onChange={(event) =>
-                setEmail(
-                  event.target.value
-                )
-              }
-              placeholder="you@example.com"
-              autoComplete="email"
-              disabled={loading}
-              style={styles.input}
-              required
-            />
-
+            <span>
+              <CheckCircle2 size={14} />
+              Your AI workspace
+            </span>
           </div>
+        </section>
 
+        {/* RIGHT REGISTER FORM */}
 
-          {/* PASSWORD */}
+        <section className="auth-form-side">
+          <div className="auth-card">
+            <div className="auth-mobile-brand">
+              <span className="auth-brand-mark">
+                <Sparkles size={19} />
+              </span>
+            </div>
 
-          <div style={styles.formGroup}>
+            {/* HEADING */}
 
-            <label
-              htmlFor="register-password"
-              style={styles.label}
+            <div className="auth-card-heading">
+              <h1>Create your account</h1>
+
+              <p>
+                Join Multi AI and compare intelligent
+                responses in one workspace.
+              </p>
+            </div>
+
+            {/* REGISTRATION FORM */}
+
+            <form
+              className="auth-form"
+              onSubmit={handleSubmit}
             >
-              Password
-            </label>
+              {/* FULL NAME */}
 
+              <div className="auth-field">
+                <label
+                  className="auth-label"
+                  htmlFor="register-name"
+                >
+                  Full name
+                </label>
 
-            <div style={styles.passwordWrapper}>
+                <div className="auth-input-wrap">
+                  <UserRound
+                    className="auth-input-icon"
+                    size={16}
+                  />
 
-              <input
-                id="register-password"
-                type={
-                  showPassword
-                    ? "text"
-                    : "password"
-                }
-                value={password}
-                onChange={(event) =>
-                  setPassword(
-                    event.target.value
-                  )
-                }
-                placeholder="Create a password"
-                autoComplete="new-password"
-                disabled={loading}
-                style={styles.passwordInput}
-                required
-              />
+                  <input
+                    className="auth-input"
+                    id="register-name"
+                    type="text"
+                    value={name}
+                    onChange={(event) =>
+                      setName(event.target.value)
+                    }
+                    placeholder="Enter your full name"
+                    autoComplete="name"
+                    disabled={busy}
+                    required
+                    minLength={2}
+                  />
+                </div>
+              </div>
 
+              {/* EMAIL */}
+
+              <div className="auth-field">
+                <label
+                  className="auth-label"
+                  htmlFor="register-email"
+                >
+                  Email address
+                </label>
+
+                <div className="auth-input-wrap">
+                  <Mail
+                    className="auth-input-icon"
+                    size={16}
+                  />
+
+                  <input
+                    className="auth-input"
+                    id="register-email"
+                    type="email"
+                    value={email}
+                    onChange={(event) =>
+                      setEmail(event.target.value)
+                    }
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    disabled={busy}
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* PASSWORD */}
+
+              <div className="auth-field">
+                <label
+                  className="auth-label"
+                  htmlFor="register-password"
+                >
+                  Password
+                </label>
+
+                <div className="auth-input-wrap">
+                  <LockKeyhole
+                    className="auth-input-icon"
+                    size={16}
+                  />
+
+                  <input
+                    className="auth-input"
+                    id="register-password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(event) =>
+                      setPassword(event.target.value)
+                    }
+                    placeholder="Create a strong password"
+                    autoComplete="new-password"
+                    disabled={busy}
+                    required
+                  />
+
+                  <button
+                    className="auth-input-action"
+                    type="button"
+                    onClick={() =>
+                      setShowPassword((current) => !current)
+                    }
+                    aria-label={
+                      showPassword
+                        ? "Hide password"
+                        : "Show password"
+                    }
+                    disabled={busy}
+                  >
+                    {showPassword ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <Eye size={16} />
+                    )}
+                  </button>
+                </div>
+
+                {password.length > 0 && (
+                  <div className="auth-password-checks">
+                    {passwordChecks.map((check) => (
+                      <div
+                        key={check.label}
+                        className={
+                          check.valid
+                            ? "auth-password-check valid"
+                            : "auth-password-check"
+                        }
+                      >
+                        <CheckCircle2 size={14} />
+                        <span>{check.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {password.length === 0 && (
+                  <p className="auth-field-hint">
+                    Use at least 8 characters, including
+                    uppercase, lowercase, a number, and
+                    a special character.
+                  </p>
+                )}
+              </div>
+
+              {/* CONFIRM PASSWORD */}
+
+              <div className="auth-field">
+                <label
+                  className="auth-label"
+                  htmlFor="confirm-password"
+                >
+                  Confirm password
+                </label>
+
+                <div className="auth-input-wrap">
+                  <ShieldCheck
+                    className="auth-input-icon"
+                    size={16}
+                  />
+
+                  <input
+                    className="auth-input"
+                    id="confirm-password"
+                    type={
+                      showConfirmPassword ? "text" : "password"
+                    }
+                    value={confirmPassword}
+                    onChange={(event) =>
+                      setConfirmPassword(event.target.value)
+                    }
+                    placeholder="Enter your password again"
+                    autoComplete="new-password"
+                    disabled={busy}
+                    required
+                  />
+
+                  <button
+                    className="auth-input-action"
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmPassword(
+                        (current) => !current
+                      )
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    disabled={busy}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <Eye size={16} />
+                    )}
+                  </button>
+                </div>
+
+                {confirmPassword.length > 0 && (
+                  <p
+                    className={
+                      password === confirmPassword
+                        ? "auth-match-hint valid"
+                        : "auth-match-hint"
+                    }
+                  >
+                    {password === confirmPassword
+                      ? "Passwords match."
+                      : "Passwords do not match."}
+                  </p>
+                )}
+              </div>
+
+              {/* ERROR MESSAGE */}
+
+              {error && (
+                <div
+                  className="auth-message error"
+                  role="alert"
+                >
+                  <AlertCircle
+                    className="auth-message-icon"
+                    size={16}
+                  />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {/* SUCCESS MESSAGE */}
+
+              {success && (
+                <div
+                  className="auth-message success"
+                  role="status"
+                >
+                  <CheckCircle2
+                    className="auth-message-icon"
+                    size={16}
+                  />
+                  <span>{success}</span>
+                </div>
+              )}
+
+              {/* CREATE ACCOUNT BUTTON */}
 
               <button
-                type="button"
-                onClick={() =>
-                  setShowPassword(
-                    (current) =>
-                      !current
-                  )
-                }
-                disabled={loading}
-                style={styles.showButton}
+                className="auth-primary-button"
+                type="submit"
+                disabled={busy}
               >
-                {showPassword
-                  ? "Hide"
-                  : "Show"}
+                {loading ? (
+                  "Creating your account..."
+                ) : (
+                  <>
+                    Create account
+                    <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* SOCIAL LOGIN DIVIDER */}
+
+            <div className="auth-divider">
+              or sign up with
+            </div>
+
+            {/* SOCIAL AUTHENTICATION */}
+
+            <div className="auth-social-stack">
+              <button
+                className="auth-social-button"
+                type="button"
+                onClick={handleGoogleAuth}
+                disabled={busy}
+              >
+                <span
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 14,
+                  }}
+                >
+                  G
+                </span>
+                Google
               </button>
 
+              <button
+                className="auth-social-button"
+                type="button"
+                onClick={handleGitHubAuth}
+                disabled={busy}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 16,
+                  }}
+                >
+                  ●
+                </span>
+                GitHub
+              </button>
             </div>
 
+            {/* LOGIN LINK */}
 
-            <small style={styles.hint}>
-              Use at least 8 characters with
-              uppercase, lowercase, number and
-              special character.
-            </small>
+            <div className="auth-footer">
+              Already have an account?{" "}
+              <Link to="/login">Sign in</Link>
+            </div>
 
+            <div className="auth-legal">
+              Intelligent answers. Better decisions.
+            </div>
           </div>
-
-
-          {/* CONFIRM PASSWORD */}
-
-          <div style={styles.formGroup}>
-
-            <label
-              htmlFor="confirm-password"
-              style={styles.label}
-            >
-              Confirm Password
-            </label>
-
-            <input
-              id="confirm-password"
-              type={
-                showPassword
-                  ? "text"
-                  : "password"
-              }
-              value={confirmPassword}
-              onChange={(event) =>
-                setConfirmPassword(
-                  event.target.value
-                )
-              }
-              placeholder="Enter password again"
-              autoComplete="new-password"
-              disabled={loading}
-              style={styles.input}
-              required
-            />
-
-          </div>
-
-
-          {/* ERROR */}
-
-          {error && (
-            <div
-              style={styles.errorBox}
-              role="alert"
-            >
-              {error}
-            </div>
-          )}
-
-
-          {/* SUCCESS */}
-
-          {success && (
-            <div
-              style={styles.successBox}
-              role="status"
-            >
-              {success}
-            </div>
-          )}
-
-
-          {/* CREATE */}
-
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              ...styles.primaryButton,
-
-              opacity:
-                loading
-                  ? 0.65
-                  : 1,
-
-              cursor:
-                loading
-                  ? "not-allowed"
-                  : "pointer",
-            }}
-          >
-            {loading
-              ? "Creating account..."
-              : "Create account"}
-          </button>
-
-        </form>
-
-
-        {/* ===================================================
-            DIVIDER
-        ==================================================== */}
-
-        <div style={styles.divider}>
-
-          <div style={styles.dividerLine} />
-
-          <span style={styles.dividerText}>
-            or continue with
-          </span>
-
-          <div style={styles.dividerLine} />
-
-        </div>
-
-
-        {/* ===================================================
-            GOOGLE
-        ==================================================== */}
-
-        <button
-          type="button"
-          onClick={handleGoogleAuth}
-          disabled={loading}
-          style={styles.oauthButton}
-        >
-
-          <span style={styles.googleIcon}>
-            G
-          </span>
-
-          <span>
-            Continue with Google
-          </span>
-
-        </button>
-
-
-        {/* ===================================================
-            GITHUB
-        ==================================================== */}
-
-        <button
-          type="button"
-          onClick={handleGitHubAuth}
-          disabled={loading}
-          style={styles.oauthButton}
-        >
-
-          <span style={styles.githubIcon}>
-            GH
-          </span>
-
-          <span>
-            Continue with GitHub
-          </span>
-
-        </button>
-
-
-        {/* ===================================================
-            LOGIN
-        ==================================================== */}
-
-        <div style={styles.footer}>
-
-          Already have an account?{" "}
-
-          <Link
-            to="/login"
-            style={styles.link}
-          >
-            Sign in
-          </Link>
-
-        </div>
-
-      </div>
-
+        </section>
+      </main>
     </div>
   );
 }
-
-
-// ============================================================
-// STYLES
-// ============================================================
-
-const styles = {
-  page: {
-    width: "100%",
-    minHeight: "100vh",
-
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-
-    padding: "30px 20px",
-
-    boxSizing: "border-box",
-
-    background: "#ffffff",
-
-    fontFamily:
-      'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-  },
-
-  card: {
-    width: "100%",
-    maxWidth: "400px",
-  },
-
-  logo: {
-    width: "46px",
-    height: "46px",
-
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-
-    margin: "0 auto 22px",
-
-    borderRadius: "13px",
-
-    background: "#111111",
-    color: "#ffffff",
-
-    fontSize: "14px",
-    fontWeight: "700",
-  },
-
-  heading: {
-    margin: "0",
-
-    textAlign: "center",
-
-    color: "#202123",
-
-    fontSize: "27px",
-    fontWeight: "650",
-  },
-
-  subtitle: {
-    margin: "8px 0 27px",
-
-    textAlign: "center",
-
-    color: "#777777",
-
-    fontSize: "13px",
-    lineHeight: "1.5",
-  },
-
-  form: {
-    display: "flex",
-    flexDirection: "column",
-
-    gap: "16px",
-  },
-
-  formGroup: {
-    display: "flex",
-    flexDirection: "column",
-
-    gap: "7px",
-  },
-
-  label: {
-    color: "#333333",
-
-    fontSize: "12px",
-    fontWeight: "600",
-  },
-
-  input: {
-    width: "100%",
-
-    padding: "12px 13px",
-
-    boxSizing: "border-box",
-
-    border: "1px solid #dddddd",
-    borderRadius: "9px",
-
-    outline: "none",
-
-    background: "#ffffff",
-
-    color: "#222222",
-
-    fontSize: "13px",
-  },
-
-  passwordWrapper: {
-    display: "flex",
-    alignItems: "center",
-
-    border: "1px solid #dddddd",
-    borderRadius: "9px",
-
-    overflow: "hidden",
-
-    background: "#ffffff",
-  },
-
-  passwordInput: {
-    width: "100%",
-
-    padding: "12px 13px",
-
-    border: "none",
-    outline: "none",
-
-    background: "transparent",
-
-    fontSize: "13px",
-  },
-
-  showButton: {
-    padding: "0 13px",
-
-    border: "none",
-
-    background: "transparent",
-
-    color: "#555555",
-
-    cursor: "pointer",
-
-    fontSize: "11px",
-    fontWeight: "600",
-  },
-
-  hint: {
-    color: "#999999",
-
-    fontSize: "10px",
-    lineHeight: "1.5",
-  },
-
-  primaryButton: {
-    width: "100%",
-
-    padding: "12px 16px",
-
-    border: "none",
-    borderRadius: "9px",
-
-    background: "#111111",
-    color: "#ffffff",
-
-    fontSize: "13px",
-    fontWeight: "600",
-  },
-
-  divider: {
-    display: "flex",
-    alignItems: "center",
-
-    gap: "12px",
-
-    margin: "23px 0 16px",
-  },
-
-  dividerLine: {
-    flex: 1,
-
-    height: "1px",
-
-    background: "#e7e7e7",
-  },
-
-  dividerText: {
-    color: "#999999",
-
-    fontSize: "11px",
-
-    whiteSpace: "nowrap",
-  },
-
-  oauthButton: {
-    width: "100%",
-
-    minHeight: "44px",
-
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-
-    gap: "10px",
-
-    marginBottom: "10px",
-
-    border: "1px solid #dddddd",
-    borderRadius: "9px",
-
-    background: "#ffffff",
-    color: "#222222",
-
-    cursor: "pointer",
-
-    fontSize: "13px",
-    fontWeight: "600",
-  },
-
-  googleIcon: {
-    width: "21px",
-    height: "21px",
-
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-
-    border: "1px solid #dddddd",
-    borderRadius: "50%",
-
-    fontSize: "11px",
-    fontWeight: "700",
-  },
-
-  githubIcon: {
-    minWidth: "23px",
-    height: "21px",
-
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-
-    borderRadius: "5px",
-
-    background: "#111111",
-    color: "#ffffff",
-
-    fontSize: "8px",
-    fontWeight: "700",
-  },
-
-  errorBox: {
-    padding: "10px 12px",
-
-    borderRadius: "8px",
-
-    background: "#fff1f1",
-    color: "#b42318",
-
-    fontSize: "12px",
-    lineHeight: "1.5",
-  },
-
-  successBox: {
-    padding: "10px 12px",
-
-    borderRadius: "8px",
-
-    background: "#edf9f2",
-    color: "#16794a",
-
-    fontSize: "12px",
-    lineHeight: "1.5",
-  },
-
-  footer: {
-    marginTop: "22px",
-
-    textAlign: "center",
-
-    color: "#777777",
-
-    fontSize: "12px",
-  },
-
-  link: {
-    color: "#111111",
-
-    textDecoration: "none",
-
-    fontWeight: "600",
-  },
-};
-
 
 export default Register;
