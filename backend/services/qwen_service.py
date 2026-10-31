@@ -3,7 +3,6 @@ import time
 import requests
 from dotenv import load_dotenv
 
-
 # ============================================================
 # ENVIRONMENT
 # ============================================================
@@ -12,25 +11,48 @@ load_dotenv()
 
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 
-QWEN_MODEL = "qwen/qwen3.8-27b:free"
+QWEN_MODEL = "qwen/qwen3.8-27b"
 
-OPENROUTER_URL = (
-    "https://openrouter.ai/api/v1/chat/completions"
-)
-
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 # ============================================================
 # CONFIGURATION
 # ============================================================
 
 REQUEST_TIMEOUT = 60
-
 MAX_RETRIES = 2
-
-# Retry delays:
-# first retry  -> 2 seconds
-# second retry -> 5 seconds
 RETRY_DELAYS = [2, 5]
+
+# Retry these temporary errors
+RETRY_STATUS_CODES = {
+    408, 429, 500, 502, 503, 504
+}
+
+
+# ============================================================
+# ERROR MESSAGE HELPER
+# ============================================================
+
+def get_openrouter_error(response):
+
+    try:
+        data = response.json()
+
+        error = data.get("error", {})
+
+        if isinstance(error, dict):
+            message = error.get("message", "Unknown provider error")
+            code = error.get("code", response.status_code)
+
+            return f"HTTP {response.status_code} | {code}: {message}"
+
+        return f"HTTP {response.status_code}: {error}"
+
+    except (ValueError, AttributeError):
+        return (
+            f"HTTP {response.status_code}: "
+            f"{response.text[:1000]}"
+        )
 
 
 # ============================================================
@@ -44,363 +66,220 @@ def get_qwen_response(prompt: str) -> str:
     # --------------------------------------------------------
 
     if not OPENROUTER_API_KEY:
-
         raise Exception(
-            "OPENROUTER_API_KEY is missing from .env"
+            "OPENROUTER_API_KEY is missing from the backend .env file."
         )
-
 
     # --------------------------------------------------------
     # VALIDATE PROMPT
     # --------------------------------------------------------
 
     if not prompt or not prompt.strip():
-
-        raise ValueError(
-            "Prompt cannot be empty."
-        )
-
+        raise ValueError("Prompt cannot be empty.")
 
     prompt = prompt.strip()
-
 
     # --------------------------------------------------------
     # HEADERS
     # --------------------------------------------------------
 
     headers = {
-
-        "Authorization":
-            f"Bearer {OPENROUTER_API_KEY}",
-
-        "Content-Type":
-            "application/json",
-
-        # Optional OpenRouter metadata
-        "HTTP-Referer":
-            "http://localhost:5173",
-
-        "X-Title":
-            "Multi AI Response Comparator"
+        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://multi-ai-comparator-iota.vercel.app",
+        "X-Title": "Multiple AI Comparison & Integrated AI Workspace"
     }
-
 
     # --------------------------------------------------------
     # REQUEST BODY
     # --------------------------------------------------------
 
     payload = {
-
-        "model":
-            QWEN_MODEL,
-
+        "model": QWEN_MODEL,
         "messages": [
-
             {
                 "role": "system",
-
                 "content": (
                     "You are a helpful AI assistant. "
                     "Answer the user's question clearly, "
                     "accurately, and concisely."
                 )
             },
-
             {
                 "role": "user",
                 "content": prompt
             }
-
         ],
-
-        "temperature":
-            0.7,
-
-        "max_tokens":
-            1000
+        "temperature": 0.7,
+        "max_tokens": 1000
     }
-
 
     # --------------------------------------------------------
     # RETRY LOOP
     # --------------------------------------------------------
 
-    total_attempts = (
-        MAX_RETRIES + 1
-    )
+    total_attempts = MAX_RETRIES + 1
 
-
-    for attempt in range(
-        total_attempts
-    ):
+    for attempt in range(total_attempts):
 
         try:
 
             response = requests.post(
-
                 OPENROUTER_URL,
-
                 headers=headers,
-
                 json=payload,
-
-                timeout=
-                    REQUEST_TIMEOUT
+                timeout=REQUEST_TIMEOUT
             )
 
-
-            # =================================================
+            # ------------------------------------------------
             # SUCCESS
-            # =================================================
+            # ------------------------------------------------
 
             if response.status_code == 200:
 
-                data = response.json()
+                try:
+                    data = response.json()
+                except ValueError:
+                    raise Exception(
+                        "OpenRouter returned an invalid JSON response."
+                    )
 
+                # Check for provider errors inside the response
+                if data.get("error"):
+                    raise Exception(
+                        f"Qwen provider error: {data['error']}"
+                    )
 
-                # ---------------------------------------------
-                # VALIDATE RESPONSE FORMAT
-                # ---------------------------------------------
-
-                choices = data.get(
-                    "choices"
-                )
-
+                choices = data.get("choices", [])
 
                 if not choices:
-
                     raise Exception(
-                        "Qwen returned no choices."
+                        "Qwen returned no response choices."
                     )
 
+                message = choices[0].get("message", {})
+                content = message.get("content")
 
-                message = (
-                    choices[0]
-                    .get(
-                        "message",
-                        {}
-                    )
-                )
-
-
-                content = message.get(
-                    "content"
-                )
-
-
-                if not content:
-
-                    raise Exception(
-                        "Qwen returned an empty response."
-                    )
-
-
-                return content.strip()
-
-
-            # =================================================
-            # RATE LIMIT
-            # =================================================
-
-            if response.status_code == 429:
-
-                # Retry only when another attempt exists.
-
-                if attempt < MAX_RETRIES:
-
-                    delay = RETRY_DELAYS[
-                        min(
-                            attempt,
-                            len(
-                                RETRY_DELAYS
-                            ) - 1
-                        )
-                    ]
-
-
-                    print(
-                        f"Qwen rate limited (429). "
-                        f"Retrying in {delay} seconds... "
-                        f"Attempt {attempt + 1}/"
-                        f"{total_attempts}"
-                    )
-
-
-                    time.sleep(
-                        delay
-                    )
-
-                    continue
-
-
-                # All retries failed.
+                if isinstance(content, str) and content.strip():
+                    return content.strip()
 
                 raise Exception(
-                    "Qwen API Error 429: "
-                    "The free Qwen model is temporarily "
-                    "rate-limited by the upstream provider. "
-                    "Please try again later."
+                    "Qwen returned an empty or unsupported response format."
                 )
 
-
-            # =================================================
-            # AUTHENTICATION ERROR
-            # =================================================
-
-            if response.status_code in (
-                401,
-                403
-            ):
-
-                raise Exception(
-                    f"Qwen authentication error "
-                    f"{response.status_code}: "
-                    "Check OPENROUTER_API_KEY."
-                )
-
-
-            # =================================================
+            # ------------------------------------------------
             # MODEL NOT FOUND
-            # =================================================
+            # ------------------------------------------------
 
             if response.status_code == 404:
 
+                error_details = get_openrouter_error(response)
+
                 raise Exception(
-                    "Qwen model is unavailable or the "
-                    f"model ID '{QWEN_MODEL}' is invalid."
+                    "Qwen model request returned HTTP 404. "
+                    "Check the model ID and OpenRouter availability. "
+                    f"Provider details: {error_details}"
                 )
 
+            # ------------------------------------------------
+            # AUTHENTICATION ERROR
+            # ------------------------------------------------
 
-            # =================================================
-            # SERVER ERROR
-            # =================================================
+            if response.status_code in (401, 403):
 
-            if response.status_code >= 500:
+                raise Exception(
+                    "OpenRouter authentication failed. "
+                    "Check the OPENROUTER_API_KEY and account permissions. "
+                    f"Provider details: {get_openrouter_error(response)}"
+                )
+
+            # ------------------------------------------------
+            # TEMPORARY ERRORS
+            # ------------------------------------------------
+
+            if response.status_code in RETRY_STATUS_CODES:
 
                 if attempt < MAX_RETRIES:
 
-                    delay = RETRY_DELAYS[
-                        min(
-                            attempt,
-                            len(
-                                RETRY_DELAYS
-                            ) - 1
-                        )
-                    ]
-
+                    delay = RETRY_DELAYS[attempt]
 
                     print(
-                        "Qwen provider server error "
+                        f"Qwen temporary API error "
                         f"({response.status_code}). "
-                        f"Retrying in {delay} seconds..."
+                        f"Retrying in {delay} seconds. "
+                        f"Attempt {attempt + 1}/{total_attempts}"
                     )
 
-
-                    time.sleep(
-                        delay
-                    )
-
+                    time.sleep(delay)
                     continue
 
+                raise Exception(
+                    "Qwen is temporarily unavailable after multiple attempts. "
+                    f"Provider details: {get_openrouter_error(response)}"
+                )
 
-            # =================================================
+            # ------------------------------------------------
             # OTHER API ERRORS
-            # =================================================
+            # ------------------------------------------------
 
             raise Exception(
-                f"Qwen API Error "
-                f"{response.status_code}: "
-                f"{response.text}"
+                f"Qwen API request failed: "
+                f"{get_openrouter_error(response)}"
             )
 
-
-        # =====================================================
+        # ----------------------------------------------------
         # TIMEOUT
-        # =====================================================
+        # ----------------------------------------------------
 
         except requests.exceptions.Timeout:
 
             if attempt < MAX_RETRIES:
 
-                delay = RETRY_DELAYS[
-                    min(
-                        attempt,
-                        len(
-                            RETRY_DELAYS
-                        ) - 1
-                    )
-                ]
-
+                delay = RETRY_DELAYS[attempt]
 
                 print(
-                    "Qwen request timed out. "
+                    f"Qwen request timed out. "
                     f"Retrying in {delay} seconds..."
                 )
 
-
-                time.sleep(
-                    delay
-                )
-
+                time.sleep(delay)
                 continue
 
-
             raise Exception(
-                "Qwen request timed out after "
-                "multiple attempts."
+                "Qwen request timed out after multiple attempts."
             )
 
-
-        # =====================================================
-        # NETWORK ERROR
-        # =====================================================
+        # ----------------------------------------------------
+        # CONNECTION ERROR
+        # ----------------------------------------------------
 
         except requests.exceptions.ConnectionError:
 
             if attempt < MAX_RETRIES:
 
-                delay = RETRY_DELAYS[
-                    min(
-                        attempt,
-                        len(
-                            RETRY_DELAYS
-                        ) - 1
-                    )
-                ]
-
+                delay = RETRY_DELAYS[attempt]
 
                 print(
-                    "Qwen connection error. "
+                    f"Qwen connection error. "
                     f"Retrying in {delay} seconds..."
                 )
 
-
-                time.sleep(
-                    delay
-                )
-
+                time.sleep(delay)
                 continue
 
-
             raise Exception(
-                "Unable to connect to the "
-                "Qwen/OpenRouter service."
+                "Unable to connect to OpenRouter. "
+                "Check the backend internet connection."
             )
 
-
-        # =====================================================
-        # REQUEST ERROR
-        # =====================================================
+        # ----------------------------------------------------
+        # OTHER REQUEST ERRORS
+        # ----------------------------------------------------
 
         except requests.exceptions.RequestException as error:
 
             raise Exception(
                 f"Qwen network error: {error}"
-            )
+            ) from error
 
-
-    # This normally cannot be reached.
-
-    raise Exception(
-        "Qwen request failed."
-    )
+    raise Exception("Qwen request failed.")
